@@ -48,6 +48,14 @@ public class FeedSubscriptionServiceTests
             Assert.True(archived.IsArchived);
             Assert.Null(tracker.Get(archived.Id)); // pre-archived items never auto-download
         }
+
+        // One feed-level entry, not one per back-catalog episode.
+        var entry = Assert.Single(await factory.ReadEventLogAsync());
+        Assert.Equal(EventKind.FeedAdded, entry.Kind);
+        Assert.Equal(result.FeedId, entry.FeedId);
+        Assert.Equal("Subscribe Test Feed", entry.FeedTitle);
+        Assert.Null(entry.EpisodeId);
+        Assert.Equal("5 episodes (3 older ones archived)", entry.Detail);
     }
 
     [Fact]
@@ -173,6 +181,12 @@ public class FeedSubscriptionServiceTests
         }
 
         Assert.False(Directory.Exists(feedDir));
+
+        // The log outlives the wiped rows, and the deletion itself closes it out.
+        var entries = await factory.ReadEventLogAsync();
+        Assert.Equal([EventKind.FeedAdded, EventKind.FeedDeleted], entries.Select(e => e.Kind));
+        Assert.Equal("Subscribe Test Feed", entries[1].FeedTitle);
+        Assert.Equal("2 episodes removed", entries[1].Detail);
     }
 
     private static FeedSubscriptionService BuildService(

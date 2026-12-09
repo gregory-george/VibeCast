@@ -30,9 +30,18 @@ internal sealed class EpisodeStateService(
             return;
         }
 
+        // Re-marking an already-archived item (e.g. auto-mark after replaying it from the
+        // archive) changes nothing, so it isn't logged again.
+        var wasActive = !episode.IsPlayed || !episode.IsArchived;
+
         episode.IsPlayed = true;
         episode.IsArchived = true;
         DeleteDownloadedFile(episode);
+
+        if (wasActive)
+        {
+            db.EventLog.Add(EventLogEntry.ForEpisode(EventKind.EpisodeArchived, episode, episode.Feed, "Marked as played"));
+        }
 
         await db.SaveChangesAsync(ct);
     }
@@ -57,6 +66,7 @@ internal sealed class EpisodeStateService(
             episode.IsPlayed = true;
             episode.IsArchived = true;
             DeleteDownloadedFile(episode);
+            db.EventLog.Add(EventLogEntry.ForEpisode(EventKind.EpisodeArchived, episode, episode.Feed, "Mark all as played"));
         }
 
         await db.SaveChangesAsync(ct);
@@ -111,12 +121,14 @@ internal sealed class EpisodeStateService(
             return;
         }
 
+        var wasArchived = episode.IsPlayed || episode.IsArchived;
         episode.IsPlayed = false;
         episode.IsArchived = false;
 
         // RSS: re-download only if the file is actually missing. Mark-as-played
         // normally deletes it, but a deferred (locked-file) deletion can leave it on
         // disk -- skip the redundant re-fetch when it's still there.
+        var redownload = false;
         if (episode.EnclosureUrl is not null)
         {
             var filePath = episode.DownloadedFileName is null
@@ -127,15 +139,23 @@ internal sealed class EpisodeStateService(
             {
                 episode.IsDownloaded = false;
                 episode.DownloadedFileName = null;
-                await db.SaveChangesAsync(ct);
-
-                var feedTitle = episode.Feed.Title ?? episode.Feed.OriginalUrl;
-                downloadQueue.Enqueue(episode.Id, episode.Title, feedTitle);
-                return;
+                redownload = true;
             }
         }
 
+        if (wasArchived)
+        {
+            db.EventLog.Add(EventLogEntry.ForEpisode(
+                EventKind.EpisodeUnarchived, episode, episode.Feed, redownload ? "Re-downloading" : null));
+        }
+
         await db.SaveChangesAsync(ct);
+
+        if (redownload)
+        {
+            var feedTitle = episode.Feed.Title ?? episode.Feed.OriginalUrl;
+            downloadQueue.Enqueue(episode.Id, episode.Title, feedTitle);
+        }
     }
 
     /// <summary>
@@ -167,7 +187,7 @@ internal sealed class EpisodeStateService(
     public async Task<bool> MarkWatchedAsync(int episodeId, CancellationToken ct)
     {
         await using var db = await dbContextFactory.CreateDbContextAsync(ct);
-        var episode = await db.Episodes.FindAsync([episodeId], ct);
+        var episode = await db.Episodes.Include(e => e.Feed).FirstOrDefaultAsync(e => e.Id == episodeId, ct);
         if (episode is null)
         {
             return false;
@@ -175,6 +195,7 @@ internal sealed class EpisodeStateService(
 
         episode.IsWatched = true;
         episode.PlaybackPositionSeconds = 0;
+        db.EventLog.Add(EventLogEntry.ForEpisode(EventKind.EpisodeFinished, episode, episode.Feed));
         await db.SaveChangesAsync(ct);
         return true;
     }

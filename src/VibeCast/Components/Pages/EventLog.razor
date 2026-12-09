@@ -1,0 +1,229 @@
+@page "/events"
+@rendermode InteractiveServer
+@inject IDbContextFactory<AppDbContext> DbContextFactory
+@inject EventLogNotifier Notifier
+@using Microsoft.EntityFrameworkCore
+@using VibeCast.Data
+@using VibeCast.EventLog
+@implements IDisposable
+
+<PageTitle>Event Log - VibeCast</PageTitle>
+
+<div class="page">
+
+<h1>Event Log</h1>
+
+<p><a href="/">&larr; Back to library</a></p>
+
+<div class="event-log-controls">
+    <label for="event-range">Show</label>
+    <select id="event-range" @bind="range" @bind:after="OnRangeChangedAsync">
+        @foreach (var option in Enum.GetValues<EventLogRange>())
+        {
+            <option value="@option">@EventLogRanges.Label(option)</option>
+        }
+    </select>
+    @if (entries is { Count: > 0 })
+    {
+        <span class="event-count">@CountText</span>
+    }
+</div>
+
+@if (entries is null)
+{
+    <p>Loading...</p>
+}
+else if (entries.Count == 0)
+{
+    <p>@(range == EventLogRange.AllTime ? "Nothing has been logged yet." : "No events in this period.")</p>
+}
+else
+{
+    <table class="event-log">
+        <thead>
+            <tr>
+                <th>Time</th>
+                <th>Event</th>
+                <th>Episode</th>
+                <th>Feed</th>
+                <th>Details</th>
+            </tr>
+        </thead>
+        @foreach (var day in entries.GroupBy(e => e.OccurredLocal.Date))
+        {
+            <tbody>
+                <tr class="day-row">
+                    <th colspan="5">@DayHeading(day.Key)</th>
+                </tr>
+                @foreach (var entry in day)
+                {
+                    <tr>
+                        <td class="event-time">@entry.OccurredLocal.ToString("h:mm tt")</td>
+                        <td><span class="event-kind @KindClass(entry.Kind)">@KindLabel(entry.Kind)</span></td>
+                        <td>@entry.EpisodeTitle</td>
+                        <td>@entry.FeedTitle</td>
+                        <td class="event-detail">@entry.Detail</td>
+                    </tr>
+                }
+            </tbody>
+        }
+    </table>
+
+    @if (hasMore)
+    {
+        <p><button @onclick="ShowMoreAsync">Show @PageSize more</button></p>
+    }
+}
+
+</div>
+
+@code {
+    // Bounds the render for a long "All time" log; "Show more" extends it a page at a time.
+    private const int PageSize = 500;
+
+    // A mark-all-as-played or a refresh writes a burst of entries; coalesce it into one reload.
+    private static readonly TimeSpan ReloadDelay = TimeSpan.FromSeconds(1);
+
+    private EventLogRange range = EventLogRanges.Default;
+    private List<EntryRow>? entries;
+    private int limit = PageSize;
+    private bool hasMore;
+    private int loadVersion;
+    private readonly CancellationTokenSource cts = new();
+    private CancellationTokenSource? reloadDebounce;
+
+    private string CountText => hasMore
+        ? $"Showing the latest {entries!.Count} events"
+        : entries!.Count == 1 ? "1 event" : $"{entries.Count} events";
+
+    protected override async Task OnInitializedAsync()
+    {
+        Notifier.Recorded += OnRecorded;
+        await LoadAsync();
+    }
+
+    private Task OnRangeChangedAsync()
+    {
+        limit = PageSize;
+        return LoadAsync();
+    }
+
+    private Task ShowMoreAsync()
+    {
+        limit += PageSize;
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        // A live reload can overlap a range change; only the newest load may publish.
+        var version = ++loadVersion;
+        var (fromUtc, toUtc) = EventLogRanges.GetBounds(range, DateTime.UtcNow, TimeZoneInfo.Local);
+
+        await using var db = await DbContextFactory.CreateDbContextAsync(cts.Token);
+        var query = db.EventLog.AsNoTracking();
+        if (fromUtc is { } from)
+        {
+            query = query.Where(e => e.OccurredAtUtc >= from);
+        }
+
+        if (toUtc is { } to)
+        {
+            query = query.Where(e => e.OccurredAtUtc < to);
+        }
+
+        var rows = await query
+            .OrderByDescending(e => e.OccurredAtUtc)
+            .ThenByDescending(e => e.Id)
+            .Take(limit + 1)
+            .Select(e => new { e.OccurredAtUtc, e.Kind, e.EpisodeTitle, e.FeedTitle, e.Detail })
+            .ToListAsync(cts.Token);
+
+        if (version != loadVersion)
+        {
+            return;
+        }
+
+        hasMore = rows.Count > limit;
+        entries = rows
+            .Take(limit)
+            .Select(r => new EntryRow(r.OccurredAtUtc.ToLocalTime(), r.Kind, r.EpisodeTitle, r.FeedTitle, r.Detail))
+            .ToList();
+    }
+
+    // Something somewhere just logged an event (a download finishing, a background
+    // refresh, another tab): reload with the current range and page size.
+    private void OnRecorded() => InvokeAsync(async () =>
+    {
+        try
+        {
+            reloadDebounce?.Cancel();
+            reloadDebounce?.Dispose();
+            var debounce = reloadDebounce = CancellationTokenSource.CreateLinkedTokenSource(cts.Token);
+            await Task.Delay(ReloadDelay, debounce.Token);
+
+            await LoadAsync();
+            StateHasChanged();
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+        {
+            // Superseded by a newer event, or the page went away.
+        }
+    });
+
+    private static string DayHeading(DateTime localDate)
+    {
+        var today = DateTime.Today;
+        if (localDate == today)
+        {
+            return "Today";
+        }
+
+        if (localDate == today.AddDays(-1))
+        {
+            return "Yesterday";
+        }
+
+        return localDate.ToString(localDate.Year == today.Year ? "dddd, MMMM d" : "dddd, MMMM d, yyyy");
+    }
+
+    private static string KindLabel(EventKind kind) => kind switch
+    {
+        EventKind.EpisodeArchived => "Archived",
+        EventKind.EpisodeUnarchived => "Unarchived",
+        EventKind.EpisodeFinished => "Finished playing",
+        EventKind.EpisodeAdded => "New episode",
+        EventKind.DownloadCompleted => "Downloaded",
+        EventKind.DownloadFailed => "Download failed",
+        EventKind.DownloadRemoved => "File removed",
+        EventKind.FeedAdded => "Feed added",
+        EventKind.FeedDeleted => "Feed deleted",
+        EventKind.FeedPaused => "Feed paused",
+        EventKind.FeedResumed => "Feed resumed",
+        _ => kind.ToString(),
+    };
+
+    // Chip colors follow the library's badges: muted for archive/cleanup, green for a
+    // file landing or a play-through, red for failures and deletions.
+    private static string KindClass(EventKind kind) => kind switch
+    {
+        EventKind.EpisodeArchived or EventKind.DownloadRemoved => "kind-muted",
+        EventKind.EpisodeUnarchived or EventKind.FeedAdded or EventKind.FeedResumed => "kind-accent",
+        EventKind.EpisodeAdded => "kind-new",
+        EventKind.EpisodeFinished => "kind-finished",
+        EventKind.DownloadCompleted => "kind-success",
+        EventKind.DownloadFailed or EventKind.FeedDeleted => "kind-danger",
+        EventKind.FeedPaused => "kind-warning",
+        _ => "kind-muted",
+    };
+
+    public void Dispose()
+    {
+        Notifier.Recorded -= OnRecorded;
+        cts.Cancel();
+        reloadDebounce?.Dispose();
+        cts.Dispose();
+    }
+
+    private sealed record EntryRow(DateTime OccurredLocal, EventKind Kind, string? EpisodeTitle, string? FeedTitle, string? Detail);
+}

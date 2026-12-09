@@ -50,22 +50,37 @@ internal sealed class EpisodeDownloader(
             await StreamToFileAsync(episode, feedTitle, partialPath, ct);
 
             File.Move(partialPath, finalPath, overwrite: true);
+            var finalSize = new FileInfo(finalPath).Length;
 
             episode.IsDownloaded = true;
             episode.DownloadedFileName = finalFileName;
+            db.EventLog.Add(EventLogEntry.ForEpisode(EventKind.DownloadCompleted, episode, episode.Feed, $"{finalSize / 1024.0 / 1024.0:F1} MB"));
             await db.SaveChangesAsync(ct);
 
-            var finalSize = new FileInfo(finalPath).Length;
             progressTracker.Set(new DownloadProgressSnapshot(episode.Id, episode.Title, feedTitle, DownloadStatus.Completed, finalSize, finalSize, null));
         }
         catch (OperationCanceledException)
         {
+            // Not logged: a cancel is either the user's own click or the app shutting down.
             progressTracker.Set(new DownloadProgressSnapshot(episode.Id, episode.Title, feedTitle, DownloadStatus.Canceled, 0, null, null));
         }
         catch (Exception ex)
         {
             progressTracker.Set(new DownloadProgressSnapshot(episode.Id, episode.Title, feedTitle, DownloadStatus.Failed, 0, null, ex.Message));
+            await LogFailureAsync(episode, ex.Message);
         }
+    }
+
+    /// <summary>
+    /// Records a failed download on a fresh context: the download's own context may hold
+    /// changes from a save that just failed, which must not ride along on this one. A
+    /// failure here propagates to the worker's last-resort logging.
+    /// </summary>
+    private async Task LogFailureAsync(Episode episode, string error)
+    {
+        await using var db = await dbContextFactory.CreateDbContextAsync(CancellationToken.None);
+        db.EventLog.Add(EventLogEntry.ForEpisode(EventKind.DownloadFailed, episode, episode.Feed, error));
+        await db.SaveChangesAsync(CancellationToken.None);
     }
 
     private async Task StreamToFileAsync(Episode episode, string feedTitle, string partialPath, CancellationToken ct)

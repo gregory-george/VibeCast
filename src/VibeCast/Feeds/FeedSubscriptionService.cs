@@ -118,6 +118,12 @@ internal sealed class FeedSubscriptionService(
         db.Feeds.Add(feed);
         await db.SaveChangesAsync(ct);
 
+        // A second save: the entry needs the feed id the first one assigned. The initial
+        // batch itself isn't logged episode by episode -- a deep back catalog would bury
+        // everything else in the log.
+        db.EventLog.Add(EventLogEntry.ForFeed(EventKind.FeedAdded, feed, DescribeInitialBatch(feed.Episodes)));
+        await db.SaveChangesAsync(ct);
+
         await artworkService.EnsureArtworkAsync(feed.Id, ct);
 
         var feedTitle = feed.Title ?? feed.OriginalUrl;
@@ -130,6 +136,13 @@ internal sealed class FeedSubscriptionService(
         }
 
         return AddFeedResult.Ok(feed.Id, feed.Episodes.Count);
+    }
+
+    private static string DescribeInitialBatch(List<Episode> episodes)
+    {
+        var total = episodes.Count == 1 ? "1 episode" : $"{episodes.Count} episodes";
+        var archived = episodes.Count(e => e.IsArchived);
+        return archived == 0 ? total : $"{total} ({archived} older ones archived)";
     }
 
     /// <summary>
@@ -159,6 +172,9 @@ internal sealed class FeedSubscriptionService(
 
         var slug = feed.Slug;
 
+        // The log keeps the deleted feed's history; this entry closes it out.
+        db.EventLog.Add(EventLogEntry.ForFeed(
+            EventKind.FeedDeleted, feed, feed.Episodes.Count == 1 ? "1 episode removed" : $"{feed.Episodes.Count} episodes removed"));
         db.Feeds.Remove(feed);
         await db.SaveChangesAsync(ct);
 

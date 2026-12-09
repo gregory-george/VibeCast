@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using VibeCast.Data;
 using VibeCast.Downloads;
 using VibeCast.Episodes;
+using VibeCast.EventLog;
 using VibeCast.Feeds;
 using VibeCast.Logging;
 using VibeCast.Playback;
@@ -209,8 +210,12 @@ internal static class HostRunner
         // settings toggle saved from the UI doesn't clobber the live-bound port.
         builder.Services.AddSingleton(config);
 
-        builder.Services.AddPooledDbContextFactory<AppDbContext>(options =>
-            options.UseSqlite($"Data Source={AppPaths.DatabaseFile};Default Timeout=30"));
+        // The event-log notifier rides along as a SaveChanges interceptor so any save that
+        // writes event-log entries tells open Event Log pages, whichever service made it.
+        builder.Services.AddSingleton<EventLogNotifier>();
+        builder.Services.AddPooledDbContextFactory<AppDbContext>((services, options) =>
+            options.UseSqlite($"Data Source={AppPaths.DatabaseFile};Default Timeout=30")
+                .AddInterceptors(services.GetRequiredService<EventLogNotifier>()));
 
         builder.Services.AddHttpClient<FeedFetcher>(ConfigureHttpClient);
         builder.Services.AddHttpClient<YouTubeChannelResolver>(ConfigureHttpClient);

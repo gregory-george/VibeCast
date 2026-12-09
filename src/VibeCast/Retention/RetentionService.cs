@@ -74,6 +74,7 @@ internal sealed class RetentionService(
             episode.IsDownloaded = false;
             episode.DownloadedFileName = null;
             progressTracker.Clear(episode.Id);
+            db.EventLog.Add(EventLogEntry.ForEpisode(EventKind.DownloadRemoved, episode, feed, $"Over the keep-last-{keepLast} limit"));
         }
 
         await db.SaveChangesAsync(ct);
@@ -110,6 +111,7 @@ internal sealed class RetentionService(
             episode.IsDownloaded = false;
             episode.DownloadedFileName = null;
             progressTracker.Clear(episode.Id);
+            db.EventLog.Add(EventLogEntry.ForEpisode(EventKind.DownloadRemoved, episode, feed, "Played file deleted once no longer in use"));
             changed = true;
         }
 

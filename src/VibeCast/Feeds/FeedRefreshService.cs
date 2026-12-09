@@ -164,6 +164,13 @@ internal sealed class FeedRefreshService(
         feed.LastRefreshError = null;
         await db.SaveChangesAsync(ct);
 
+        if (newEpisodes.Count > 0)
+        {
+            // A second save: the entries need the episode ids the first one assigned.
+            db.EventLog.AddRange(newEpisodes.Select(e => EventLogEntry.ForEpisode(EventKind.EpisodeAdded, e, feed)));
+            await db.SaveChangesAsync(ct);
+        }
+
         await artworkService.EnsureArtworkAsync(feed.Id, ct);
 
         if (feed.Type == FeedType.YouTube)

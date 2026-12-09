@@ -1,0 +1,82 @@
+.event-log-controls {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 1rem;
+}
+
+.event-count {
+    color: var(--vc-text-muted);
+    font-size: 0.88rem;
+}
+
+/* Each day is its own tbody, headed by a label row. */
+.day-row th {
+    padding-top: 1rem;
+    color: var(--vc-text);
+    font-size: 0.95rem;
+    font-weight: 600;
+    border-bottom: 1px solid var(--vc-border-strong);
+}
+
+tbody tr.day-row:hover {
+    background: none;
+}
+
+.event-time {
+    white-space: nowrap;
+    color: var(--vc-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.event-detail {
+    color: var(--vc-text-muted);
+    font-size: 0.88rem;
+}
+
+/* Same pill shape as the library's episode badges (Home.razor.css). */
+.event-kind {
+    display: inline-block;
+    padding: 0.05rem 0.45rem;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}
+
+.kind-muted {
+    border: 1px solid var(--vc-border-strong);
+    color: var(--vc-text-muted);
+}
+
+.kind-accent {
+    background: var(--vc-accent-soft);
+    color: var(--vc-accent-strong);
+}
+
+.kind-new {
+    background: var(--vc-accent);
+    color: var(--vc-on-accent);
+}
+
+.kind-finished {
+    background: color-mix(in srgb, var(--vc-success) 18%, transparent);
+    color: var(--vc-success);
+}
+
+.kind-success {
+    border: 1px solid var(--vc-success);
+    color: var(--vc-success);
+}
+
+.kind-danger {
+    border: 1px solid var(--vc-danger);
+    color: var(--vc-danger);
+}
+
+.kind-warning {
+    border: 1px solid var(--vc-warning);
+    color: var(--vc-warning);
+}

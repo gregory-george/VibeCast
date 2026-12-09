@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using VibeCast.Data;
 
 namespace VibeCast.Tests;
@@ -14,12 +15,13 @@ internal sealed class TestDbContextFactory : IDbContextFactory<AppDbContext>, ID
     private readonly SqliteConnection connection;
     private readonly DbContextOptions<AppDbContext> options;
 
-    public TestDbContextFactory()
+    public TestDbContextFactory(params IInterceptor[] interceptors)
     {
         connection = new SqliteConnection("Data Source=:memory:");
         connection.Open();
         options = new DbContextOptionsBuilder<AppDbContext>()
             .UseSqlite(connection)
+            .AddInterceptors(interceptors)
             .Options;
 
         using var ctx = new AppDbContext(options);
@@ -30,6 +32,13 @@ internal sealed class TestDbContextFactory : IDbContextFactory<AppDbContext>, ID
 
     public Task<AppDbContext> CreateDbContextAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult(new AppDbContext(options));
+
+    /// <summary>Every event-log entry, oldest first.</summary>
+    public async Task<List<EventLogEntry>> ReadEventLogAsync()
+    {
+        await using var db = CreateDbContext();
+        return await db.EventLog.OrderBy(e => e.Id).ToListAsync();
+    }
 
     public void Dispose() => connection.Dispose();
 }

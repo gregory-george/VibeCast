@@ -207,6 +207,7 @@ else
         }
 
         feed.IsPaused = !feed.IsPaused;
+        db.EventLog.Add(EventLogEntry.ForFeed(feed.IsPaused ? EventKind.FeedPaused : EventKind.FeedResumed, feed));
         await db.SaveChangesAsync(cts.Token);
         statusMessage = feed.IsPaused
             ? $"Paused \"{feed.Title ?? feed.OriginalUrl}\" - it will not refresh or download until resumed."

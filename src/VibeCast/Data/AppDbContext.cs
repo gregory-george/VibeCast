@@ -9,6 +9,8 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbC
 
     public DbSet<Episode> Episodes => Set<Episode>();
 
+    public DbSet<EventLogEntry> EventLog => Set<EventLogEntry>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         // SQLite's EF Core provider can't translate ORDER BY on DateTimeOffset, so
@@ -46,6 +48,16 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbC
                 .WithMany(f => f.Episodes)
                 .HasForeignKey(e => e.FeedId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<EventLogEntry>(entry =>
+        {
+            // FeedId/EpisodeId are deliberately plain columns, not foreign keys: the log
+            // outlives a deleted feed's rows (see EventLogEntry).
+            entry.ToTable("EventLog");
+            entry.Property(e => e.Kind).HasConversion<string>();
+            entry.Property(e => e.OccurredAtUtc).HasConversion(utcDateTimeConverter);
+            entry.HasIndex(e => e.OccurredAtUtc);
         });
     }
 }

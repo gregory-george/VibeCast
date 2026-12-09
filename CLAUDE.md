@@ -73,18 +73,22 @@ kept for history, not an active spec.
 - **`AppHost/`** — process bootstrap: `HostRunner` (background host thread, DI wiring,
   launch sequence), `PortBinder`, `RunLock`, `SingleInstance`, `AppConfig`, `AppPaths`,
   `TrayApplicationContext`, `DesktopShortcut`.
-- **`Data/`** — EF Core: `AppDbContext`, entities (`Feed`, `Episode`, `FeedType`),
+- **`Data/`** — EF Core: `AppDbContext`, entities (`Feed`, `Episode`, `FeedType`,
+  `EventLogEntry`, `EventKind`),
   `DatabaseLifecycle` (backup + migrate + checkpoint), `AppDbContextFactory` (design-time,
   for the `dotnet ef` CLI only), `Migrations/`.
 - **`Feeds/`** — fetch/parse/subscribe/refresh, dedup, slugs, artwork, and the YouTube
   resolvers/scrapers.
 - **`Downloads/`** — the `Channel`-based queue, worker, `EpisodeDownloader`, file naming,
   progress/cancellation tracking, the `AutoDownloadGate`.
+- **`EventLog/`** — `EventLogNotifier` (the SaveChanges interceptor that signals open Event
+  Log pages) and `EventLogRange` (the page's date-range presets).
 - **`Episodes/`**, **`Retention/`**, **`Playback/`**, **`Opml/`**, **`Shutdown/`**,
   **`Logging/`** — one concern each, named for it.
 - **`Components/`** — the Blazor Server UI (`.razor`). This is where the front end lives:
   - `Components/Pages/` — routable pages: **`Home`** (the library: sidebar feed list +
-    episode list), `Feeds`, `Downloads`, `Settings`, plus `Error`/`NotFound`.
+    episode list), `Feeds`, `Downloads`, `EventLog` (`/events`), `Settings`, plus
+    `Error`/`NotFound`.
   - `Components/Layout/` — `MainLayout`, **`NowPlaying`** (the persistent now-playing player,
     outside the router so it survives navigation), and **`ReconnectModal`** (custom-styled
     Blazor Server reconnect/resume dialog).
@@ -321,6 +325,31 @@ These are the things that silently break the app if violated.
   defaults apply.
 - Feed cover art is served from its own loopback endpoint, `/media/feeds/{id}/artwork` (sibling
   to `/media/episodes/{id}`).
+
+### Event Log
+
+- **What's recorded** (`Data/EventKind`): episode archived (mark as played — single, "Mark all
+  as played", auto-mark), unarchived, finished playing (the Watched flag), new episode found by
+  refresh; download completed / failed; downloaded file removed by retention (keep-last-N or a
+  deferred played-file delete); feed added (incl. OPML import), deleted, paused, resumed. Not
+  recorded: the initial subscribe batch episode by episode (one "Feed added" entry carries the
+  counts), download cancels (user click or shutdown), metadata updates, settings changes.
+- **Written in the same `SaveChanges` as the change it describes**, by the service making the
+  change (`db.EventLog.Add(EventLogEntry.ForEpisode/ForFeed(...))`). Exceptions: new-episode and
+  feed-added entries need ids assigned by the first save, so they take a second save; a failed
+  download logs on a fresh context so it can't carry a half-failed save's changes. Re-marking an
+  already-archived episode, or unarchiving an active one, logs nothing.
+- **History outlives its subject.** Feed/episode titles are snapshotted and `FeedId`/`EpisodeId`
+  are plain columns with **no foreign key**, so deleting a feed leaves its entries (plus a "Feed
+  deleted" entry). Entries are kept forever ("All time"). `Kind` is stored by **name** — add
+  members, never rename them.
+- **Live page:** `EventLogNotifier` is a `SaveChangesInterceptor` on the pooled factory
+  (`HostRunner`); it raises `Recorded` only after a save that inserted entries commits, and the
+  page reloads, debounced ~1 s. New recording sites need nothing extra to be live.
+- **Ranges** (`EventLog/EventLogRange`): Today, Yesterday (that day alone), Last 3 days (the
+  default, not persisted), Last 7 days, Last 30 days, All time — whole **local calendar days
+  counting today** (server-local = browser-local on loopback). Newest first, grouped by day, 500
+  rows at a time ("Show more").
 
 ### Shutdown & tray
 

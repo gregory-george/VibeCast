@@ -36,6 +36,11 @@ public class RetentionServiceTests
             Assert.True(episodes[1].IsDownloaded);
             Assert.False(episodes[2].IsDownloaded);
             Assert.Null(episodes[2].DownloadedFileName);
+
+            var entry = Assert.Single(await factory.ReadEventLogAsync());
+            Assert.Equal(EventKind.DownloadRemoved, entry.Kind);
+            Assert.Equal(episodes[2].Id, entry.EpisodeId);
+            Assert.Equal("Over the keep-last-2 limit", entry.Detail);
         }
         finally
         {
@@ -109,6 +114,11 @@ public class RetentionServiceTests
             var played = await verify.Episodes.OrderByDescending(e => e.PublishedAtUtc).FirstAsync();
             Assert.False(played.IsDownloaded);
             Assert.Null(played.DownloadedFileName);
+
+            var entry = Assert.Single(await factory.ReadEventLogAsync());
+            Assert.Equal(EventKind.DownloadRemoved, entry.Kind);
+            Assert.Equal(played.Id, entry.EpisodeId);
+            Assert.Equal("Played file deleted once no longer in use", entry.Detail);
         }
         finally
         {
@@ -137,6 +147,7 @@ public class RetentionServiceTests
             // Pointer stays intact so the next sweep retries the delete.
             Assert.True(oldest.IsDownloaded);
             Assert.NotNull(oldest.DownloadedFileName);
+            Assert.Empty(await factory.ReadEventLogAsync()); // nothing was actually removed
         }
         finally
         {

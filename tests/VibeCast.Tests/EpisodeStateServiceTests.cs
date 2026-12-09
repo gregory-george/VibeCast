@@ -133,6 +133,11 @@ public class EpisodeStateServiceTests
             Assert.False(episode.IsDownloaded);
             Assert.Null(episode.DownloadedFileName);
             Assert.Equal(DownloadStatus.Queued, tracker.Get(episodeId)!.Status);
+
+            var entry = Assert.Single(await factory.ReadEventLogAsync());
+            Assert.Equal(EventKind.EpisodeUnarchived, entry.Kind);
+            Assert.Equal(episodeId, entry.EpisodeId);
+            Assert.Equal("Re-downloading", entry.Detail);
         }
         finally
         {
@@ -154,6 +159,30 @@ public class EpisodeStateServiceTests
         Assert.False(episode.IsPlayed);
         Assert.False(episode.IsArchived);
         Assert.Null(tracker.Get(episodeId)); // nothing to download for YouTube
+
+        var entry = Assert.Single(await factory.ReadEventLogAsync());
+        Assert.Equal(EventKind.EpisodeUnarchived, entry.Kind);
+        Assert.Null(entry.Detail);
+    }
+
+    [Fact]
+    public async Task MarkAsPlayed_LogsArchivedOnce_WithSnapshotTitles()
+    {
+        using var factory = new TestDbContextFactory();
+        var service = BuildService(factory, new DownloadProgressTracker());
+        var episodeId = await SeedYouTubeEpisodeAsync(factory);
+
+        await service.MarkAsPlayedAsync(episodeId, CancellationToken.None);
+        // Already archived (e.g. auto-mark after replaying from the archive): no second entry.
+        await service.MarkAsPlayedAsync(episodeId, CancellationToken.None);
+
+        var entry = Assert.Single(await factory.ReadEventLogAsync());
+        Assert.Equal(EventKind.EpisodeArchived, entry.Kind);
+        Assert.Equal(episodeId, entry.EpisodeId);
+        Assert.Equal("A Video", entry.EpisodeTitle);
+        Assert.Equal("https://youtube.com/channel/UCx", entry.FeedTitle); // untitled feed falls back to its URL
+        Assert.Equal("Marked as played", entry.Detail);
+        Assert.Equal(DateTimeKind.Utc, entry.OccurredAtUtc.Kind);
     }
 
     [Fact]
@@ -179,6 +208,16 @@ public class EpisodeStateServiceTests
             }
 
             Assert.False(File.Exists(filePath));
+
+            // One entry per archived episode; the already-archived one isn't logged again.
+            var entries = await factory.ReadEventLogAsync();
+            Assert.Equal(episodeIds, entries.Select(e => e.EpisodeId!.Value).Order());
+            Assert.All(entries, e =>
+            {
+                Assert.Equal(EventKind.EpisodeArchived, e.Kind);
+                Assert.Equal("Mark all as played", e.Detail);
+                Assert.Equal("Test Feed", e.FeedTitle);
+            });
         }
         finally
         {
@@ -295,6 +334,10 @@ public class EpisodeStateServiceTests
         var episode = await LoadEpisodeAsync(factory, episodeId);
         Assert.True(episode.IsWatched);
         Assert.Equal(0, episode.PlaybackPositionSeconds);
+
+        var entry = Assert.Single(await factory.ReadEventLogAsync());
+        Assert.Equal(EventKind.EpisodeFinished, entry.Kind);
+        Assert.Equal(episodeId, entry.EpisodeId);
     }
 
     [Fact]

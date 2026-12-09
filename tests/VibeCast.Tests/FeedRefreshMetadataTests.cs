@@ -154,6 +154,33 @@ public class FeedRefreshMetadataTests
         Assert.Equal([feedId], notified);
     }
 
+    [Fact]
+    public async Task RefreshFeedAsync_LogsEachNewEpisodeOnce()
+    {
+        using var factory = new TestDbContextFactory();
+        var feedId = await SeedRssFeedAsync(factory);
+        var service = BuildService(factory, () => Rss("v1"));
+
+        await service.RefreshFeedAsync(feedId, CancellationToken.None);
+        // Same items again: metadata may update, but nothing is new.
+        await service.RefreshFeedAsync(feedId, CancellationToken.None);
+
+        List<int> episodeIds;
+        await using (var db = factory.CreateDbContext())
+        {
+            episodeIds = await db.Episodes.OrderBy(e => e.Id).Select(e => e.Id).ToListAsync();
+        }
+
+        var entries = await factory.ReadEventLogAsync();
+        Assert.Equal(episodeIds, entries.Select(e => e.EpisodeId!.Value).Order());
+        Assert.All(entries, e =>
+        {
+            Assert.Equal(EventKind.EpisodeAdded, e.Kind);
+            Assert.Equal(feedId, e.FeedId);
+            Assert.Equal("Metadata Test Feed", e.FeedTitle);
+        });
+    }
+
     private static FeedRefreshService BuildService(
         TestDbContextFactory factory, Func<string> feedBody, FeedRefreshNotifier? notifier = null)
     {

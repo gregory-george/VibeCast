@@ -40,6 +40,11 @@ public class EpisodeDownloaderTests
             Assert.Equal(body, await File.ReadAllBytesAsync(finalPath));
             Assert.False(File.Exists(finalPath + ".partial"));
             Assert.Equal(DownloadStatus.Completed, tracker.Get(episodeId)!.Status);
+
+            var entry = Assert.Single(await factory.ReadEventLogAsync());
+            Assert.Equal(EventKind.DownloadCompleted, entry.Kind);
+            Assert.Equal(episodeId, entry.EpisodeId);
+            Assert.Equal("Test Feed", entry.FeedTitle);
         }
         finally
         {
@@ -80,6 +85,11 @@ public class EpisodeDownloaderTests
             Assert.True(File.Exists(partialPath));
             Assert.Equal(body, await File.ReadAllBytesAsync(partialPath));
             Assert.Equal(DownloadStatus.Failed, tracker.Get(episodeId)!.Status);
+
+            var entry = Assert.Single(await factory.ReadEventLogAsync());
+            Assert.Equal(EventKind.DownloadFailed, entry.Kind);
+            Assert.Equal(episodeId, entry.EpisodeId);
+            Assert.Equal(tracker.Get(episodeId)!.ErrorMessage, entry.Detail);
         }
         finally
         {
