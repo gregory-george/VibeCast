@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <!-- Must match the main project's TFM to reference its net10.0-windows assembly. -->
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- Must match the main project's TFM to reference its net11.0-windows assembly. -->
+    <TargetFramework>net11.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
@@ -21,11 +21,10 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
-    <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="3.53.3" />
     <PackageReference Include="xunit.v3" Version="4.0.4" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
     <!-- SQLite in-memory backs the EpisodeDownloader integration tests. -->
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.1" />
   </ItemGroup>
 
   <ItemGroup>

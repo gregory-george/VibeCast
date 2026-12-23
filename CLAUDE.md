@@ -1,7 +1,7 @@
 # VibeCast
 
 Portable, single-folder podcast client for Windows x64: RSS/Atom feeds plus YouTube channels and
-playlists. One self-contained .NET 10 `.exe` hosts a Blazor Server site on loopback Kestrel and a
+playlists. One self-contained .NET 11 `.exe` hosts a Blazor Server site on loopback Kestrel and a
 WinForms tray icon. The browser only renders; UI state and logic live on the server. The app is
 shipped and in daily use, so work here is maintenance.
 

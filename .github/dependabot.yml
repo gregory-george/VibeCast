@@ -17,9 +17,6 @@ updates:
         patterns:
           - "Microsoft.EntityFrameworkCore*"
           - "dotnet-ef"
-      sqlite:
-        patterns:
-          - "SQLitePCLRaw*"
       test:
         patterns:
           - "xunit*"

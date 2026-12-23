@@ -111,7 +111,17 @@ internal static class HostRunner
             _ = RunStartupRefreshAsync(app.Services, app.Lifetime.ApplicationStopping);
         }
 
-        await app.WaitForShutdownAsync();
+        try
+        {
+            await app.WaitForShutdownAsync();
+        }
+        catch (Exception ex)
+        {
+            // Since .NET 11 this rethrows whatever faulted a BackgroundService. The cleanup
+            // below must still run, or run.lock is left behind and the WAL isn't checkpointed.
+            app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("VibeCast.Shutdown")
+                .LogCritical(ex, "VibeCast stopped because a background service failed");
+        }
 
         await RunShutdownRetentionCleanupAsync(app.Services);
         await DatabaseLifecycle.CheckpointAsync(app.Services);
@@ -173,6 +183,9 @@ internal static class HostRunner
         builder.Logging.AddProvider(new FileLoggerProvider(AppPaths.LogsDirectory));
         builder.Logging.AddFilter("Microsoft.EntityFrameworkCore", LogLevel.Warning);
         builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
+        // .NET 11 warns on every page load that <PageTitle> can't update a static <HeadOutlet>.
+        // That's fine here: titles are constants, set when the page is prerendered.
+        builder.Logging.AddFilter("Microsoft.AspNetCore.Components.Sections", LogLevel.Error);
 
         builder.Services.AddRazorComponents()
             .AddInteractiveServerComponents();

@@ -1,7 +1,7 @@
 # VibeCast
 
 ![Platform: Windows x64](https://img.shields.io/badge/platform-Windows%20x64-0078D6?logo=windows&logoColor=white)
-![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)
+![.NET 11](https://img.shields.io/badge/.NET-11-512BD4?logo=dotnet&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 A portable, single-folder podcast client for Windows — for RSS and YouTube, with a
@@ -130,7 +130,7 @@ See [`CLAUDE.md`](CLAUDE.md) for the maintenance invariants and
 
 ## Building from source
 
-Requires the **.NET 10 SDK** on Windows (the target framework is `net10.0-windows`).
+Requires the **.NET 11 SDK** on Windows (the target framework is `net11.0-windows`).
 
 ```
 # Publish a shippable, self-contained build
@@ -140,7 +140,7 @@ dotnet publish src/VibeCast/VibeCast.csproj -c Release -p:PublishProfile=win-x64
 dotnet test
 ```
 
-The publish output lands in `src/VibeCast/bin/Release/net10.0-windows/win-x64/publish/`:
+The publish output lands in `src/VibeCast/bin/Release/net11.0-windows/win-x64/publish/`:
 a single self-contained `VibeCast.exe` plus a sibling `wwwroot/` folder (static web assets
 aren't embedded into the single file). Copy that whole output folder to ship — it's the
 "folder is the entire app" unit described above, minus `config.json` / `podcasts.db` /

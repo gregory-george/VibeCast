@@ -46,5 +46,7 @@ paths:
   the countdown.
 - Circuits are counted on connection up/down, not opened/closed, because a circuit outlives a
   dropped connection.
+- `WaitForShutdownAsync` throws if a `BackgroundService` faulted (new in .NET 11). `HostRunner`
+  catches and logs it so the retention, WAL checkpoint and `run.lock` cleanup still run.
 - Tray **Quit** asks first if a download is running, then cancels it. A watchdog hard-exits only
   if graceful shutdown hangs.

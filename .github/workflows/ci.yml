@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   build-and-test:
-    # net10.0-windows + WinForms tray: Windows runners only.
+    # net11.0-windows + WinForms tray: Windows runners only.
     runs-on: windows-latest
     timeout-minutes: 20
     env:
@@ -26,7 +26,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: 11.0.x
 
       - name: Restore
         run: dotnet restore VibeCast.slnx
