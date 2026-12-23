@@ -1,5 +1,8 @@
 # VibeCast — Requirements & Build Plan
 
+> **Historical.** This is the original design, kept for its reasoning and no longer updated.
+> Where it differs from the code, `CLAUDE.md` or `.claude/rules/`, it is out of date.
+
 A portable, single-folder podcasting client (gPodder-style) for Windows. The UI is a
 modern, responsive design that runs in the default browser, served by a local .NET
 backend that the user launches by double-clicking one `.exe`. Accepts standard podcast

@@ -1,7 +1,7 @@
 namespace VibeCast.AppHost;
 
 /// <summary>
-/// First-run discoverability (CLAUDE.md §2): portable means no Start-menu entry, so
+/// First-run discoverability: portable means no Start-menu entry, so
 /// the first launch can offer to drop a desktop shortcut. Creates the .lnk via the
 /// WScript.Shell COM object (late-bound by ProgID, no extra NuGet dependency) --
 /// the standard way to create shortcuts from .NET without shelling out.

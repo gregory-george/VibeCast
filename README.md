@@ -29,6 +29,9 @@ talks to the feeds you subscribe to — no telemetry, and it stays off the LAN.
   forever but hidden by default. Marking an RSS episode played reclaims its disk space; a
   per-feed *keep-last-N* cap keeps downloads from piling up. The sidebar shows unplayed
   counts per feed, and show notes are sanitized but keep their links.
+- **Easy to find things** — filter the library by status, type, source, or progress, or
+  search titles. An Event Log page lists recent downloads, played episodes, and feed
+  changes.
 - **Portable & private** — a single self-contained `.exe`: no installer, no .NET runtime
   to install, no admin rights, no registry. The whole app is one folder you can copy,
   back up, or move. Light / dark / system themes, a system-tray control, and
@@ -47,7 +50,7 @@ talks to the feeds you subscribe to — no telemetry, and it stays off the LAN.
    a desktop shortcut, since a portable app gets no Start-menu entry.
 2. **Add a feed.** Go to the **Feeds** page and paste a podcast RSS URL or a YouTube
    channel/playlist URL, then **Add**. New subscriptions refresh immediately; existing
-   ones refresh on launch and on demand.
+   ones refresh on launch, on a timer while VibeCast is running, and on demand.
 3. **Listen.** Pick an episode from the library. RSS episodes download first, then play
    locally; YouTube streams. Close the tab when you're done.
 
@@ -59,18 +62,19 @@ quit immediately from the tray.
 
 Everything is in-app at **`/settings`**:
 
-- **Startup & window** — listen port, refresh-on-open, system tray on/off, shutdown grace
-  window.
-- **Refresh** — how often feeds refresh automatically in the background while VibeCast is
-  running (30–180 minutes), on top of refresh-on-open.
-- **Appearance** — theme (light / dark / system).
+- **General** — listen port, system tray on/off, shutdown grace window, and theme (light /
+  dark / system).
+- **Refresh & downloads** — refresh-on-open, how often feeds refresh in the background
+  while VibeCast is running (30–180 minutes), concurrent downloads, default auto-download
+  age cutoff, whether new YouTube subscriptions exclude Shorts, and how many episodes stay
+  active on a brand-new RSS subscription.
+- **Retention** — default keep-last-N.
 - **Playback** — default speed, skip-seconds, closed-captions default, and
   auto-mark-as-played on completion.
-- **Downloads & retention** — concurrent downloads, default auto-download age cutoff,
-  default keep-last-N, and how many episodes stay active on a brand-new RSS subscription.
-- **YouTube** — exclude Shorts by default.
-- **Subscriptions** — OPML import / export (the subscription list only — not a full
-  backup; see below).
+- **OPML** — import / export (the subscription list only — not a full backup; see below).
+
+Pausing a feed, turning off its auto-download, and overriding its keep-last-N are in each
+feed's menu on the **Feeds** page.
 
 ## The folder is the entire app
 
@@ -117,10 +121,12 @@ The browser is the renderer; the `.exe` is the app.
   auto-migrates on startup after a same-day backup.
 - Feeds are treated as hostile input: show-note HTML is sanitized before rendering,
   downloads take their file extension from the enclosure's media type (never a
-  feed-supplied name), fetches are size-capped, and XML parsing forbids DTDs (no XXE).
+  feed-supplied name), fetches are size-capped, and XML parsing never resolves external
+  entities (no XXE) and caps entity expansion.
 - Published as a **single self-contained single-file** `.exe` with a sibling `wwwroot/`.
 
-See [`CLAUDE.md`](CLAUDE.md) for the full architecture and maintenance invariants.
+See [`CLAUDE.md`](CLAUDE.md) for the maintenance invariants and
+[`.claude/rules/`](.claude/rules) for the details of each area.
 
 ## Building from source
 

@@ -34,8 +34,8 @@ internal sealed class FeedFetcher(HttpClient httpClient)
 
         // Load from the stream rather than XDocument.Parse(string): XDocument.Load reads
         // the encoding from the XML declaration / BOM, so a non-UTF-8 feed isn't mangled
-        // by a forced decode. DTD processing stays prohibited (the default), so this is
-        // not an XXE / billion-laughs vector.
+        // by a forced decode. LINQ to XML does parse DTDs, but with no external resolver
+        // and a cap on entity expansion, so this is not an XXE / billion-laughs vector.
         var document = XDocument.Load(buffer);
         return FeedDocumentParser.Parse(document);
     }

@@ -3,7 +3,7 @@ namespace VibeCast.Shutdown;
 /// <summary>
 /// Singleton count of active Blazor circuits, fed by <see cref="TrackingCircuitHandler"/>
 /// (one instance per circuit, scoped). Closing a tab drops a circuit; an idle open tab
-/// pins one indefinitely -- that's intended (CLAUDE.md: "circuit churn is expected").
+/// pins one indefinitely -- that's intended.
 /// </summary>
 internal sealed class CircuitTracker
 {

@@ -8,9 +8,10 @@ namespace VibeCast.Shutdown;
 /// Watches <see cref="CircuitTracker"/> and <see cref="DownloadProgressTracker"/>; once
 /// circuits hit zero, waits out a grace window (survives a refresh/reconnect blip and
 /// sleep/wake churn) and then -- only once active downloads have also reached zero --
-/// calls <see cref="IHostApplicationLifetime.StopApplication"/>. Never evaluates at
-/// startup before any circuit has ever connected, so a slow first browser launch can't
-/// race the app into shutting itself down before anyone opened it.
+/// calls <see cref="IHostApplicationLifetime.StopApplication"/>. Evaluates only when a
+/// circuit or download changes, so a slow first browser launch doesn't normally start the
+/// countdown -- but nothing guards against it: a startup download that reports progress
+/// before the first circuit connects will.
 /// </summary>
 internal sealed class ShutdownCoordinatorService(
     CircuitTracker circuitTracker,

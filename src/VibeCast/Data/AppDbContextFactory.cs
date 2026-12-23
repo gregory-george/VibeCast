@@ -7,7 +7,7 @@ namespace VibeCast.Data;
 /// <summary>
 /// Design-time factory used by the `dotnet ef` CLI (no DI container is running
 /// when migrations are authored). The running app uses IDbContextFactory&lt;AppDbContext&gt;
-/// from DI instead (see Program.cs) — never a shared DbContext.
+/// from DI instead (see HostRunner) — never a shared DbContext.
 /// </summary>
 internal sealed class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbContext>
 {

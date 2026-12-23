@@ -191,8 +191,8 @@ internal static class HostRunner
 
     private static void ConfigureServices(WebApplicationBuilder builder, AppConfig config)
     {
-        // No console window (OutputType=WinExe) and no %AppData% writes allowed, so
-        // logs/vibecast-YYYYMMDD.log (CLAUDE.md) is the only durable diagnostic trail.
+        // No console window (Program.Main calls FreeConsole) and no %AppData% writes
+        // allowed, so logs/vibecast-YYYYMMDD.log is the only durable diagnostic trail.
         builder.Logging.ClearProviders();
         builder.Logging.AddProvider(new FileLoggerProvider(AppPaths.LogsDirectory));
         builder.Logging.AddFilter("Microsoft.EntityFrameworkCore", LogLevel.Warning);

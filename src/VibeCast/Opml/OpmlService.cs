@@ -6,7 +6,7 @@ using VibeCast.Data;
 namespace VibeCast.Opml;
 
 /// <summary>
-/// OPML import/export (CLAUDE.md §8): subscription migration only -- round-trips
+/// OPML import/export: subscription migration only -- round-trips
 /// just the list of feed URLs (RSS and YouTube alike, since YouTube channels are
 /// stored as feed URLs too). Does not carry per-feed settings, played/archive
 /// state, or episode history; "backup" is just copying the folder.

@@ -8,7 +8,7 @@ namespace VibeCast.Tests;
 
 // FeedFetcher is the boundary where hostile feed bytes enter the app. These pin the
 // untrusted-input hard rules (CLAUDE.md): the 20 MB cap applies whether or not the
-// server declares a Content-Length, DTDs stay prohibited (no XXE / billion-laughs),
+// server declares a Content-Length, DTDs can't do harm (no XXE / billion-laughs),
 // and the XML declaration's own encoding is honored instead of a forced decode.
 public class FeedFetcherTests
 {

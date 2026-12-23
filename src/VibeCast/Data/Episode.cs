@@ -45,7 +45,7 @@ internal sealed class Episode
     /// <summary>YouTube only. The watch?v= link is https://www.youtube.com/watch?v={YouTubeVideoId}.</summary>
     public string? YouTubeVideoId { get; set; }
 
-    // State flags (CLAUDE.md "Data model invariants"). Played and archived currently
+    // State flags (.claude/rules/data.md). Played and archived currently
     // move together but are tracked as distinct flags; mark-as-played, the archive UI,
     // downloads, and playback all read them.
     public bool IsPlayed { get; set; }

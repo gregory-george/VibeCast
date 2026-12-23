@@ -94,8 +94,8 @@ internal sealed class AppConfig
     public int VideoPlayerHeightPx { get; set; } = 150;
 
     /// <summary>
-    /// Hide feeds with zero active (non-archived) episodes from the sidebar feed list
-    /// on the library page (see <see cref="VibeCast.Components.Pages.Home"/>). Default off.
+    /// Hide feeds with zero active (non-archived) episodes from the sidebar's feed list
+    /// (see <see cref="VibeCast.Components.Layout.Sidebar"/>). Default off.
     /// </summary>
     public bool HideEmptyFeeds { get; set; }
 

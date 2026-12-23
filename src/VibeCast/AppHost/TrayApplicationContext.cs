@@ -74,7 +74,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     }
 
     /// <summary>
-    /// First-run discoverability (CLAUDE.md §2): must run on this STA thread
+    /// First-run discoverability: must run on this STA thread
     /// (MessageBox.Show needs a live message loop), so HostRunner posts here via
     /// the WinForms SynchronizationContext rather than calling it directly.
     /// </summary>
