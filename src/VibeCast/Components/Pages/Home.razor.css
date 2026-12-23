@@ -405,8 +405,9 @@
     color: var(--vc-text-muted);
 }
 
-/* Narrow windows: one column, the open episode above the list it was picked from. */
-@media (max-width: 760px) {
+/* Little room beside the sidebar: one column, the open episode above the list it was picked
+   from. (.shell-content is the container.) */
+@container page (max-width: 690px) {
     .library {
         flex-direction: column-reverse;
         justify-content: flex-end;

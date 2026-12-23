@@ -30,6 +30,8 @@ public enum IconName
     Close,
     Expand,
     Collapse,
+    ChevronLeft,
+    ChevronRight,
     External,
     Volume,
     Muted,

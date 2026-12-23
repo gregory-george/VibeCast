@@ -1,4 +1,8 @@
+/* Two widths: icons with text, or a mini rail of icons. The chevron beside the logo picks one
+   (.expanded / .mini); until then a narrow window gets the rail. Only the width is set here:
+   the contents follow it through the container query at the end. */
 .sidebar {
+    container: sidebar / inline-size;
     flex: none;
     width: 17rem;
     box-sizing: border-box;
@@ -11,12 +15,49 @@
     --vc-focus: var(--vc-side-marker);
 }
 
+.sidebar.mini {
+    width: 4.6rem;
+    padding-inline: 0.6rem;
+}
+
+@media (max-width: 1000px) {
+    .sidebar:not(.expanded) {
+        width: 4.6rem;
+        padding-inline: 0.6rem;
+    }
+}
+
+.brand-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 38px;
+    padding: 0 0.5rem;
+}
+
+.width-toggle {
+    flex: none;
+    width: 2rem;
+    min-height: 2rem;
+    padding: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--vc-side-muted);
+}
+
+    .width-toggle:hover:not(:disabled) {
+        background: var(--vc-side-raised);
+        color: #ffffff;
+    }
+
+    .width-toggle.expand {
+        display: none;
+    }
+
 .brand {
     display: flex;
     align-items: center;
     gap: 0.65rem;
-    align-self: flex-start;
-    padding: 0 0.5rem;
     color: #ffffff;
     font: 700 1.35rem/1.2 var(--vc-font-display);
     letter-spacing: -0.02em;
@@ -195,13 +236,8 @@ ul {
     color: var(--vc-on-side-marker);
 }
 
-/* Narrow windows: an icon rail. Every link keeps its name as a tooltip. */
-@media (max-width: 1000px) {
-    .sidebar {
-        width: 4.6rem;
-        padding-inline: 0.6rem;
-    }
-
+/* The mini rail. Every link keeps its name as a tooltip. */
+@container sidebar (max-width: 8rem) {
     .label {
         position: absolute;
         width: 1px;
@@ -219,10 +255,30 @@ ul {
         scrollbar-width: none;
     }
 
-    .brand {
-        align-self: center;
+    /* The logo and the chevron need a little more than the rail's padding leaves. */
+    .brand-row {
+        justify-content: center;
+        gap: 1px;
+        margin-inline: -0.4rem;
         padding: 0;
     }
+
+        .brand-row img {
+            width: 34px;
+            height: 34px;
+        }
+
+    .width-toggle {
+        width: 24px;
+    }
+
+        .width-toggle.collapse {
+            display: none;
+        }
+
+        .width-toggle.expand {
+            display: inline-flex;
+        }
 
     .nav-links a, .feed-links button {
         position: relative;

@@ -341,6 +341,12 @@ These are the things that silently break the app if violated.
   `EpisodeSortDescending` (newest-first, default on), and `VideoPlayerHeightPx` (sticky height
   of the small video player, set by dragging its resize handle — that JS resize handle is one of
   the concurrent `config.json` writers the `AppConfig` lock guards).
+- **Sidebar width** (`AppConfig.SidebarExpanded`, the chevron beside the logo): `true` = icons
+  with text, `false` = the mini icon rail, `null` (default, never picked) = follow the window (rail
+  at 1000 px and under). The server can't know which one `null` shows, so both chevrons are rendered
+  and the stylesheet shows the right one. `Sidebar.razor.css` only sets the *width* per mode; the
+  rail's look hangs off a container query on that width. Pages likewise adapt to the room they have,
+  not the window: `.shell-content` is the `page` container, and `Home` stacks to one column by it.
 - **Episode filters** (`Episodes/EpisodeFilters`, persisted as `AppConfig.EpisodeFilters`, shown
   as the library's filter chips plus a full filter menu). The chips (All / In progress /
   Downloaded / Shorts) are `EpisodeFilterPreset`s that **replace** the whole filter set. In the

@@ -12,8 +12,10 @@
     display: flex;
 }
 
-/* The scroller for document-flow pages; the library fills it and scrolls its own panes. */
+/* The scroller for document-flow pages; the library fills it and scrolls its own panes.
+   A container, so pages can adapt to the room the sidebar leaves rather than to the window. */
 .shell-content {
+    container: page / inline-size;
     flex: 1;
     min-width: 0;
     overflow-y: auto;

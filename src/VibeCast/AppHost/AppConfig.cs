@@ -100,6 +100,13 @@ internal sealed class AppConfig
     public bool HideEmptyFeeds { get; set; }
 
     /// <summary>
+    /// Sidebar width picked with the chevron beside the logo: true for icons with text,
+    /// false for icons only. Default null: not picked yet, so it follows the window width
+    /// (see <see cref="VibeCast.Components.Layout.Sidebar"/>).
+    /// </summary>
+    public bool? SidebarExpanded { get; set; }
+
+    /// <summary>
     /// UI color theme: "Light", "Dark", or "System" (follows the OS via
     /// <c>prefers-color-scheme</c>). Default "System".
     /// </summary>
