@@ -199,7 +199,10 @@ These are the things that silently break the app if violated.
   player down), and by a ~5 s periodic timer while playing. Reaching the **end resets it to 0**
   and sets **`IsWatched`** (the list's "Finished" status, patched live via
   `PlaybackService.Watched`) — independent of `IsPlayed`, which only follows on completion when
-  `AutoMarkOnCompletion` is on; a zero reading otherwise never overwrites a stored position. Saves are keyed to the episode
+  `AutoMarkOnCompletion` is on; a zero reading otherwise never overwrites a stored position.
+  **A finished episode never restarts on Play:** `IsWatched` with a zero position loads at the end,
+  not playing (`PlaybackState.StartAtEnd`), and the JS players ignore Play until the user seeks
+  back (YouTube's own in-video replay button still replays). Saves are keyed to the episode
   actually loaded in the player (JS events carry their episode id), never
   `PlaybackService.Current`, which flips before the new player loads. **Only unplayed episodes
   are written** (`SavePlaybackPositionAsync` skips played rows). The episode list shows a

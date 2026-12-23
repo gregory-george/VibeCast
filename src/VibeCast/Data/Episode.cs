@@ -66,8 +66,8 @@ internal sealed class Episode
     /// <summary>
     /// Set when the in-app player reaches the end of the episode (drives the "Watched"
     /// badge). Independent of <see cref="IsPlayed"/>: finishing doesn't mark-as-played
-    /// unless AutoMarkOnCompletion is on, and the resume position resets to 0 so the next
-    /// play starts from the beginning.
+    /// unless AutoMarkOnCompletion is on, and the resume position resets to 0. Watched
+    /// with a zero position opens at the end, not the beginning (PlaybackService).
     /// </summary>
     public bool IsWatched { get; set; }
 }

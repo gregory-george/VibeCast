@@ -180,7 +180,7 @@ internal sealed class EpisodeStateService(
 
     /// <summary>
     /// Records that playback reached the end: flags the episode watched and resets its
-    /// resume position so the next play starts from the beginning. Applies to played
+    /// resume position; watched with a zero position means "at the end". Applies to played
     /// rows too (a YouTube archive item can still be replayed); resetting to 0 can't
     /// resurrect a stale position. Returns whether the episode exists.
     /// </summary>

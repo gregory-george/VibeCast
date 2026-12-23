@@ -5,6 +5,22 @@ function episodeIdOf(mediaEl) {
     return Number(mediaEl.dataset.episodeId) || 0;
 }
 
+// A finished episode stays at its end: play() on an ended element would start it over, so
+// the element carries a "finished" mark that blocks playing until something seeks back.
+function isFinished(mediaEl) {
+    return mediaEl.dataset.finished === '1';
+}
+
+function setFinished(mediaEl, finished) {
+    mediaEl.dataset.finished = finished ? '1' : '';
+}
+
+function seekToEnd(mediaEl) {
+    if (isFinite(mediaEl.duration)) {
+        mediaEl.currentTime = mediaEl.duration;
+    }
+}
+
 export function init(mediaEl, dotNetRef) {
     // init runs on every episode load, but the element is reused between RSS
     // episodes; only wire the listeners once per element.
@@ -12,12 +28,40 @@ export function init(mediaEl, dotNetRef) {
         return;
     }
     mediaEl.dataset.vcInit = '1';
-    mediaEl.addEventListener('ended', () => dotNetRef.invokeMethodAsync('OnEnded', episodeIdOf(mediaEl)));
-    mediaEl.addEventListener('play', () => dotNetRef.invokeMethodAsync('OnPlayStateChanged', true));
+    mediaEl.addEventListener('ended', () => {
+        // Seeking to the end of an already finished episode fires 'ended' too; it only
+        // counts as finishing once.
+        if (isFinished(mediaEl)) {
+            return;
+        }
+        setFinished(mediaEl, true);
+        dotNetRef.invokeMethodAsync('OnEnded', episodeIdOf(mediaEl));
+    });
+    mediaEl.addEventListener('loadedmetadata', () => {
+        if (isFinished(mediaEl)) {
+            seekToEnd(mediaEl);
+        }
+    });
+    mediaEl.addEventListener('seeking', () => {
+        // Seeking back makes it playable again. The browser's own jump to the start when a
+        // finished element is played also lands here, but with the element already unpaused.
+        if (mediaEl.paused && mediaEl.currentTime < mediaEl.duration) {
+            setFinished(mediaEl, false);
+        }
+    });
+    mediaEl.addEventListener('play', () => {
+        // Played from the browser's video controls or a media key, not through play() below.
+        if (isFinished(mediaEl)) {
+            mediaEl.pause();
+            seekToEnd(mediaEl);
+            return;
+        }
+        dotNetRef.invokeMethodAsync('OnPlayStateChanged', true);
+    });
     mediaEl.addEventListener('pause', () => {
         dotNetRef.invokeMethodAsync('OnPlayStateChanged', false);
         // A pause at the very end is followed by 'ended', which resets the position.
-        if (!mediaEl.ended) {
+        if (!mediaEl.ended && !isFinished(mediaEl)) {
             dotNetRef.invokeMethodAsync('OnPaused', episodeIdOf(mediaEl), mediaEl.currentTime || 0);
         }
     });
@@ -36,14 +80,22 @@ function safePlay(mediaEl) {
     });
 }
 
-export function setSource(mediaEl, src, startSeconds, episodeId) {
+// startAtEnd: a finished episode is loaded at its end, not playing.
+export function setSource(mediaEl, src, startSeconds, episodeId, startAtEnd) {
     mediaEl.dataset.episodeId = String(episodeId);
+    setFinished(mediaEl, startAtEnd);
     mediaEl.src = src;
+    if (startAtEnd) {
+        return; // 'loadedmetadata' seeks to the end once the length is known
+    }
     mediaEl.currentTime = startSeconds || 0;
     return safePlay(mediaEl);
 }
 
 export function play(mediaEl) {
+    if (isFinished(mediaEl)) {
+        return;
+    }
     return safePlay(mediaEl);
 }
 
@@ -75,5 +127,5 @@ export function getDuration(mediaEl) {
 // Position worth resuming from: 0 once the episode has finished, so sitting on the
 // end frame (or closing the player there) doesn't store "resume at the end".
 export function getResumePosition(mediaEl) {
-    return mediaEl.ended ? 0 : (mediaEl.currentTime || 0);
+    return mediaEl.ended || isFinished(mediaEl) ? 0 : (mediaEl.currentTime || 0);
 }

@@ -7,6 +7,7 @@ namespace VibeCast.Playback;
 /// what "Open in external app" hands to ShellExecute -- the local file path for RSS,
 /// the plain watch?v= URL for YouTube. <see cref="IsVideo"/> drives whether the
 /// expand-to-theater toggle is shown (no point enlarging audio-only RSS).
+/// <see cref="StartAtEnd"/> loads a finished episode at its end, not playing.
 /// </summary>
 internal sealed record PlaybackState(
     int EpisodeId,
@@ -17,6 +18,7 @@ internal sealed record PlaybackState(
     string? YouTubeVideoId,
     string ExternalTarget,
     int InitialPositionSeconds,
+    bool StartAtEnd,
     bool IsVideo,
     string? ArtworkUrl,
     string? AccentColor);

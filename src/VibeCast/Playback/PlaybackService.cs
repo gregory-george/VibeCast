@@ -135,6 +135,7 @@ internal sealed class PlaybackService : IDisposable
             YouTubeVideoId: episode.YouTubeVideoId,
             ExternalTarget: $"https://www.youtube.com/watch?v={episode.YouTubeVideoId}",
             InitialPositionSeconds: episode.PlaybackPositionSeconds,
+            StartAtEnd: IsAtEnd(episode),
             IsVideo: true,
             ArtworkUrl: BuildArtworkUrl(episode.Feed),
             AccentColor: episode.Feed.AccentColor));
@@ -221,10 +222,15 @@ internal sealed class PlaybackService : IDisposable
             YouTubeVideoId: null,
             ExternalTarget: filePath,
             InitialPositionSeconds: episode.PlaybackPositionSeconds,
+            StartAtEnd: IsAtEnd(episode),
             IsVideo: episode.EnclosureMediaType is { } mediaType && mediaType.StartsWith("video/", StringComparison.OrdinalIgnoreCase),
             ArtworkUrl: BuildArtworkUrl(episode.Feed),
             AccentColor: episode.Feed.AccentColor);
     }
+
+    // Finishing resets the position to 0, so a non-zero one means the user seeked back since.
+    private static bool IsAtEnd(Episode episode) =>
+        episode.IsWatched && episode.PlaybackPositionSeconds == 0;
 
     private static string? BuildArtworkUrl(Feed feed) =>
         feed.ArtworkFileName is null ? null : $"/media/feeds/{feed.Id}/artwork";

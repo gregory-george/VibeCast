@@ -240,7 +240,7 @@ else if (PlaybackService.PendingPlayError is { } pendingError)
         {
             audioModule ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/audioPlayer.js");
             await audioModule.InvokeVoidAsync("init", audioElement, dotNetRef);
-            await audioModule.InvokeVoidAsync("setSource", audioElement, current.MediaUrl, current.InitialPositionSeconds, current.EpisodeId);
+            await audioModule.InvokeVoidAsync("setSource", audioElement, current.MediaUrl, current.InitialPositionSeconds, current.EpisodeId, current.StartAtEnd);
             // Snap to the closest selectable step so a config value that isn't an exact
             // step (e.g. 1.75) still selects an option instead of showing a blank control.
             rssRate = RssRates.OrderBy(r => Math.Abs(r - Config.DefaultPlaybackSpeed)).First();
@@ -254,7 +254,7 @@ else if (PlaybackService.PendingPlayError is { } pendingError)
         {
             youtubeModule ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/youtubePlayer.js");
             ccEnabled = Config.ClosedCaptionsEnabled;
-            await youtubeModule.InvokeVoidAsync("init", youtubeElementId, current.YouTubeVideoId, current.InitialPositionSeconds, dotNetRef, ccEnabled, current.EpisodeId);
+            await youtubeModule.InvokeVoidAsync("init", youtubeElementId, current.YouTubeVideoId, current.InitialPositionSeconds, dotNetRef, ccEnabled, current.EpisodeId, current.StartAtEnd);
             youtubeRates = (await youtubeModule.InvokeAsync<double[]>("getAvailablePlaybackRates")).ToList();
             // YouTube's embed only honors its own native stepped menu, so pick the
             // closest available rate to the configured default rather than faking it.
@@ -467,7 +467,7 @@ else if (PlaybackService.PendingPlayError is { } pendingError)
     [JSInvokable]
     public async Task OnEnded(int episodeId)
     {
-        // Finished: flag it watched; the next play starts from the beginning rather than the end.
+        // Finished: flag it watched, which keeps it at the end until the user seeks back.
         if (episodeId > 0)
         {
             await PlaybackService.MarkWatchedAsync(episodeId, CancellationToken.None);
