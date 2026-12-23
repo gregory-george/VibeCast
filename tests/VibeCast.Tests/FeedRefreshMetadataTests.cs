@@ -199,6 +199,7 @@ public class FeedRefreshMetadataTests
             new YouTubeChannelResolver(inertClient),
             new YouTubeDurationService(inertClient, factory, NullLogger<YouTubeDurationService>.Instance),
             notifier ?? new FeedRefreshNotifier(),
+            config,
             NullLogger<FeedRefreshService>.Instance,
             retryDelayProvider: _ => TimeSpan.Zero);
     }

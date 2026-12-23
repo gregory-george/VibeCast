@@ -132,36 +132,12 @@ internal static class HostRunner
         }
     }
 
-    /// <summary>
-    /// Re-queues RSS enclosures that should be on disk but aren't -- i.e. auto-downloads
-    /// interrupted by a prior exit (their .partial file, if any, resumes via Range).
-    /// Uses the same <see cref="AutoDownloadGate"/> as ingest as the single source of
-    /// truth for "should auto-download", so an item aged past the cutoff stays skipped,
-    /// consistent with the documented behavior. Enqueue only touches an in-memory channel,
-    /// so this returns quickly; the actual downloading happens on the worker.
-    /// </summary>
     private static async Task RunStartupDownloadSweepAsync(IServiceProvider services, CancellationToken ct)
     {
         try
         {
             await using var scope = services.CreateAsyncScope();
-            var factory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<AppDbContext>>();
-            var downloadQueue = scope.ServiceProvider.GetRequiredService<DownloadQueue>();
-
-            await using var db = await factory.CreateDbContextAsync(ct);
-            var pending = await db.Episodes
-                .Include(e => e.Feed)
-                .Where(e => e.EnclosureUrl != null && !e.IsDownloaded && !e.IsArchived && !e.IsPlayed && e.Feed.AutoDownloadEnabled && !e.Feed.IsPaused)
-                .ToListAsync(ct);
-
-            foreach (var episode in pending)
-            {
-                if (AutoDownloadGate.ShouldAutoDownload(episode.Feed, episode))
-                {
-                    var feedTitle = episode.Feed.Title ?? episode.Feed.OriginalUrl;
-                    downloadQueue.Enqueue(episode.Id, episode.Title, feedTitle);
-                }
-            }
+            await scope.ServiceProvider.GetRequiredService<StartupDownloadSweep>().RunAsync(ct);
         }
         catch (OperationCanceledException)
         {
@@ -239,6 +215,7 @@ internal static class HostRunner
         builder.Services.AddScoped<PlaybackService>();
         builder.Services.AddScoped<Components.LibrarySelection>();
         builder.Services.AddScoped<RetentionService>();
+        builder.Services.AddScoped<StartupDownloadSweep>();
         builder.Services.AddScoped<Opml.OpmlService>();
         builder.Services.AddSingleton<ShowNotesSanitizer>();
 

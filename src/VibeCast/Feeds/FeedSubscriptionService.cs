@@ -127,12 +127,9 @@ internal sealed class FeedSubscriptionService(
         await artworkService.EnsureArtworkAsync(feed.Id, ct);
 
         var feedTitle = feed.Title ?? feed.OriginalUrl;
-        foreach (var episode in feed.Episodes)
+        foreach (var episode in AutoDownloadGate.SelectForDownload(feed, feed.Episodes, config.KeepLastFor(feed)))
         {
-            if (AutoDownloadGate.ShouldAutoDownload(feed, episode))
-            {
-                downloadQueue.Enqueue(episode.Id, episode.Title, feedTitle);
-            }
+            downloadQueue.Enqueue(episode.Id, episode.Title, feedTitle);
         }
 
         return AddFeedResult.Ok(feed.Id, feed.Episodes.Count);

@@ -12,8 +12,13 @@ Everything here is RSS only. YouTube is never downloaded, so nothing is on disk 
 
 ## Auto-download
 
-- `AutoDownloadGate` decides at ingest and again in the startup sweep (`HostRunner`). An episode
-  that ages past the cutoff before it downloads stays undownloaded; nothing purges it.
+- Refresh, subscribe and `StartupDownloadSweep` all queue through
+  `AutoDownloadGate.SelectForDownload`. Don't queue automatic downloads any other way.
+- It skips episodes that keep-last-N would delete once they land. Without that, every launch
+  re-downloads what the cleanup removed. Keep its order the same as `RetentionService`'s: newest
+  first by publish date.
+- Downloads the user starts (Download, Play, Unarchive) bypass the gate and work for any episode.
+- An episode that ages past the cutoff before it downloads stays undownloaded; nothing purges it.
 - An unknown publish date counts as today.
 - The two per-feed limits behave differently:
 

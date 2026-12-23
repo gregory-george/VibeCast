@@ -45,7 +45,7 @@ internal sealed class RetentionService(
         // doesn't survive on disk just because it's within the newest N.
         await RetryDeferredDeletionsAsync(db, feed, ct);
 
-        var keepLast = feed.KeepLastCount ?? config.DefaultKeepLastCount;
+        var keepLast = config.KeepLastFor(feed);
         if (keepLast <= 0)
         {
             return;

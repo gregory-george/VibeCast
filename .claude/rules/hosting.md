@@ -30,8 +30,8 @@ paths:
 
 - The order is: back up, bind the port, migrate, write `run.lock`, open the browser.
 - Two jobs then run without blocking the UI: a refresh of all feeds if `RefreshOnOpen`, and a sweep
-  that re-queues RSS downloads missing from disk. The sweep uses the same `AutoDownloadGate` as
-  ingest, so episodes past the age cutoff stay skipped.
+  (`StartupDownloadSweep`) that re-queues RSS downloads missing from disk, by the same rules as
+  ingest (see `downloads.md`).
 - The offer to create a desktop shortcut appears once ever, on the first run.
 - `PreferredPort`, `TrayEnabled`, `GraceWindowSeconds` and `ConcurrentDownloadLimit` are read once
   at startup. `AutoRefreshIntervalMinutes` is re-read before every wait.

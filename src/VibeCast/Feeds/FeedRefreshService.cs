@@ -25,6 +25,7 @@ internal sealed class FeedRefreshService(
     YouTubeChannelResolver youTubeChannelResolver,
     YouTubeDurationService youTubeDurationService,
     FeedRefreshNotifier notifier,
+    AppConfig config,
     ILogger<FeedRefreshService> logger,
     // Backoff between fetch retries. Injectable so tests don't wait real seconds; production
     // (and DI, which can't supply it) falls back to the exponential default.
@@ -190,12 +191,12 @@ internal sealed class FeedRefreshService(
         }
 
         var feedTitle = feed.Title ?? feed.OriginalUrl;
-        foreach (var episode in newEpisodes)
+        // Older unplayed episodes count toward the keep-last-N limit, but only new ones are queued.
+        var toDownload = AutoDownloadGate.SelectForDownload(
+            feed, unplayedByKey.Values.Concat(newEpisodes), config.KeepLastFor(feed));
+        foreach (var episode in toDownload.Intersect(newEpisodes))
         {
-            if (AutoDownloadGate.ShouldAutoDownload(feed, episode))
-            {
-                downloadQueue.Enqueue(episode.Id, episode.Title, feedTitle);
-            }
+            downloadQueue.Enqueue(episode.Id, episode.Title, feedTitle);
         }
 
         // keep-last-N cleanup runs on refresh (CLAUDE.md) -- catches files that aged

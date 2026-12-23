@@ -1,4 +1,5 @@
 using System.Text.Json;
+using VibeCast.Data;
 using VibeCast.Episodes;
 
 namespace VibeCast.AppHost;
@@ -137,6 +138,11 @@ internal sealed class AppConfig
 
     /// <summary>Direction for <see cref="FeedSortColumn"/>. Default false (ascending, A-Z by title).</summary>
     public bool FeedSortDescending { get; set; }
+
+    /// <summary>
+    /// The keep-last-N limit in force for a feed: its own, else the global one. 0 means no limit.
+    /// </summary>
+    public int KeepLastFor(Feed feed) => feed.KeepLastCount ?? DefaultKeepLastCount;
 
     public static AppConfig Load()
     {
