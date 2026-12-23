@@ -5,9 +5,9 @@ paths:
 
 # Database
 
-- **Migrations** apply automatically at startup, right after a once-per-day backup of
-  `podcasts.db` and `config.json` to `backups/` (last 10 of each). `AppDbContextFactory` exists
-  only for the `dotnet ef` CLI.
+- **Migrations** apply automatically at startup. Before them, the first launch of each day backs up
+  `podcasts.db` and `config.json` to `backups/` (last 10 of each).
+- `AppDbContextFactory` exists only for the `dotnet ef` CLI.
 - **WAL mode** allows many readers but one writer. `Default Timeout=30` in the connection string
   makes a busy writer wait instead of throwing. Shutdown checkpoints the WAL.
 - **New timestamp property:** add `.HasConversion(utcDateTimeConverter)` in `AppDbContext`, because
@@ -18,7 +18,7 @@ paths:
 ## Episode flags
 
 - `IsPlayed` and `IsArchived` move together today but are separate on purpose; keep both.
-- "New" isn't stored. It means none of the flags are set.
+- "Unplayed" in the sidebar and the filters means `!IsArchived`. There is no flag for it.
 - `IsDownloaded` can outlive the file, because deleting a locked file is deferred. Check the disk
   when it matters.
 - `IsWatched` means played to the end. It doesn't imply `IsPlayed`.

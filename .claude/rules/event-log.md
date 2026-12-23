@@ -19,7 +19,8 @@ paths:
   - A failed download logs on a fresh context, so it can't carry over a half-failed save.
 - Log only real changes: re-marking an archived episode writes nothing.
 - Not logged: the individual episodes of a first subscribe (the "Feed added" entry has the counts),
-  canceled downloads, metadata updates and settings changes.
+  canceled downloads, failed refreshes (see `Feed.LastRefreshError`), metadata updates and settings
+  changes.
 
 ## Keeping history
 

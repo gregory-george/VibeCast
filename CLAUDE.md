@@ -2,13 +2,12 @@
 
 Portable, single-folder podcast client for Windows x64: RSS/Atom feeds plus YouTube channels and
 playlists. One self-contained .NET 11 `.exe` hosts a Blazor Server site on loopback Kestrel and a
-WinForms tray icon. The browser only renders; UI state and logic live on the server. The app is
-shipped and in daily use, so work here is maintenance.
+WinForms tray icon. The app is shipped and in daily use, so work here is maintenance.
 
 ## Area rules
 
-Details live in `.claude/rules/`. Each file loads when you read matching source. When you plan or
-answer without opening that source, read the rules file yourself.
+A rules file loads when you open a matching source file with Read. Searches and shell commands that
+print several files don't load it, so in those cases, or when planning, read it yourself.
 
 | Working on | Rules file |
 |---|---|
@@ -84,9 +83,9 @@ Breaking most of these gives no error at build time.
 ## Conventions
 
 - Types are `internal sealed`. Tests have `InternalsVisibleTo`, so don't widen access for them.
-- Services take dependencies through primary constructors. I/O is async end to end.
 - An action worth finding later (played, downloaded, feed changed) writes an Event Log entry in the
   same save. The sidebar counts depend on it.
+- The user bumps `<Version>` in `VibeCast.csproj` in a commit of its own. Change it only when asked.
 
 ## Out of scope
 

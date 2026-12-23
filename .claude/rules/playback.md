@@ -1,6 +1,7 @@
 ---
 paths:
   - "src/VibeCast/Playback/**"
+  - "src/VibeCast/Episodes/EpisodeStateService.cs"
   - "src/VibeCast/Components/Layout/NowPlaying.razor*"
   - "src/VibeCast/wwwroot/js/{audioPlayer,youtubePlayer,scrubber,nowPlayingUi}.js"
 ---
@@ -44,5 +45,6 @@ paths:
 - `scrubber.js` draws and updates the position bar in the browser. Its container belongs to that
   script: Blazor must never render children into it.
 - In `NowPlaying`, call the player scripts through `TryInvokeVoidAsync`, `TryInvokeAsync` and
-  `ImportAsync`. An unhandled script error ends the circuit, and playback control with it.
+  `ImportAsync`. An unhandled script error ends the circuit, and playback control with it. A direct
+  call needs its own catch for `JSException` as well as `JSDisconnectedException`.
 - Audio uses our controls. `<video>` keeps the browser's, which are its only volume control.

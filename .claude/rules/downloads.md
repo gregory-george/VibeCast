@@ -41,7 +41,7 @@ Everything here is RSS only. YouTube is never downloaded, so nothing is on disk 
 
 - **Mark as played** deletes the file and archives the row. If the player has the file open, the
   flags still change now, and the retention sweep deletes the file later.
-- **Unarchive** clears played and re-downloads only if the file is gone. If the URL is dead, show a
-  clear error rather than leaving a half-restored episode.
+- **Unarchive** clears played and re-downloads only if the file is gone. If that download fails, the
+  episode stays unarchived and shows "Download failed", so the user can retry. Don't roll it back.
 - **Keep-last-N** limits files on disk per feed, never rows. It runs per feed after a refresh and
   for all feeds at shutdown, and also retries deferred deletions.

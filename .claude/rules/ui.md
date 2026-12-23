@@ -42,6 +42,7 @@ paths:
   groups are ANDed. "In progress only" is the one that restricts. Preset chips replace the whole
   filter set. The title search isn't saved.
 - **Downloaded / Not downloaded** follow the file on disk, not just the flag.
-- A **Short** is a YouTube video of 5 minutes or less. Everything else, podcasts included, is a Long.
+- A **Short** is a YouTube video of 5 minutes or less. Everything else, podcasts included, is a
+  Long.
 - "Mark all as played" acts on the whole feed, so offer it only when no filter or search hides
   episodes.

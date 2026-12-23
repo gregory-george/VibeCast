@@ -41,14 +41,17 @@ Changing how a key is computed makes the next refresh add every episode in the f
 ## Parsing and HTTP
 
 - Parse from the raw bytes, so the XML declaration's encoding is honored.
-- Artwork downloads have their own size cap, and the file type is checked by signature.
+- Artwork is capped at 5 MB. Its extension comes from the `Content-Type`, or from the file's
+  signature when that header is missing or unknown. Anything else is rejected.
 - Outbound requests send a desktop-browser User-Agent (`HostRunner`), because some hosts and
   YouTube pages block the default one.
 
 ## YouTube
 
-- There is no API key. `@handle`, `/c/` and `/user/` URLs are resolved to a `UC…` id by scraping
-  the page. Always accept a raw `channel_id` or feed URL as the fallback for when scraping breaks.
+- There is no API key. `/@handle`, `/c/` and `/user/` URLs are resolved to a `UC…` id by scraping
+  the page. Keep `/channel/UC…` and `videos.xml` URLs working without a scrape, as the fallback for
+  when scraping breaks.
+- Adding a feed takes a full http(s) URL. A bare `@handle` or `UC…` id is rejected.
 - **Exclude Shorts** swaps `channel_id=UC…` for `playlist_id=UULF…`. It doesn't apply to user
   playlists (`PL…`).
 - The feed has no duration or channel artwork. Durations come from the watch page

@@ -14,9 +14,10 @@ talks to the feeds you subscribe to — no telemetry, and it stays off the LAN.
 
 ## Features
 
-- **Subscribe to anything** — RSS/Atom podcast feeds *and* YouTube. Paste a channel
-  URL, `@handle`, or a `playlist?list=…` link; VibeCast resolves it for you, no API key
-  needed. Optionally exclude YouTube Shorts. Import/export your list as OPML.
+- **Subscribe to anything** — RSS/Atom podcast feeds *and* YouTube. Paste a channel URL
+  (such as `https://www.youtube.com/@name`) or a `playlist?list=…` link; VibeCast resolves
+  it for you, no API key needed. Optionally exclude YouTube Shorts. Import/export your
+  list as OPML.
 - **Built-in player** — audio and video play right in the browser; no external app
   required. Resumes each episode where you left off, with variable speed (RSS 1.0–3.0×,
   YouTube 0.25–2.0×), keyboard skip, and YouTube captions. A now-playing bar persists as
