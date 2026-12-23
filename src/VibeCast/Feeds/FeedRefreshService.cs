@@ -266,7 +266,7 @@ internal sealed class FeedRefreshService(
 
     /// <summary>
     /// Fetches the feed, retrying transient failures with backoff. Non-transient errors
-    /// (permanent 4xx, malformed XML) and the final exhausted attempt propagate to the
+    /// (permanent 4xx, oversized body, malformed XML) and the final exhausted attempt propagate to the
     /// caller, which records them as the feed's LastRefreshError.
     /// </summary>
     private async Task<ParsedFeed> FetchWithRetriesAsync(Feed feed, CancellationToken ct)
@@ -300,8 +300,11 @@ internal sealed class FeedRefreshService(
         {
             // With our token ruled out above, a TaskCanceledException is an HttpClient timeout.
             TaskCanceledException => true,
+            // Oversized body (FeedFetcher). It has no status code, like a transport failure, but
+            // each retry would download up to the cap again.
+            HttpRequestException { HttpRequestError: HttpRequestError.ConfigurationLimitExceeded } => false,
             HttpRequestException http => IsRetryableStatus(http.StatusCode),
-            // XmlException (malformed feed), oversize body, etc. won't fix themselves on retry.
+            // XmlException (malformed feed), etc. won't fix themselves on retry.
             _ => false,
         };
     }

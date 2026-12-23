@@ -114,6 +114,57 @@ public class FeedRefreshRetryTests
         Assert.Equal(1, calls); // malformed feed won't parse on retry either
     }
 
+    [Theory]
+    [InlineData(true)]  // rejected on the declared Content-Length
+    [InlineData(false)] // no Content-Length, so rejected while reading the body
+    public async Task RefreshFeedAsync_DoesNotRetry_OnOversizedBody(bool declaresLength)
+    {
+        using var factory = new TestDbContextFactory();
+        var feedId = await SeedRssFeedAsync(factory);
+
+        const int oversized = 21 * 1024 * 1024;
+        var calls = 0;
+        var service = BuildService(factory, _ =>
+        {
+            calls++;
+            var content = new StreamContent(new NonSeekableStream(new byte[declaresLength ? 4 : oversized]));
+            if (declaresLength)
+            {
+                content.Headers.ContentLength = oversized;
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
+        });
+
+        var result = await service.RefreshFeedAsync(feedId, CancellationToken.None);
+
+        Assert.False(result.Success);
+        Assert.Equal(1, calls); // each retry would download up to 20 MB again
+        Assert.Contains("20 MB", (await SingleFeedAsync(factory)).LastRefreshError);
+    }
+
+    [Fact]
+    public async Task RefreshFeedAsync_Retries_OnConnectionFailure()
+    {
+        using var factory = new TestDbContextFactory();
+        var feedId = await SeedRssFeedAsync(factory);
+
+        // Like an oversized body, this has no status code -- but it is worth retrying.
+        var calls = 0;
+        var service = BuildService(factory, _ =>
+        {
+            calls++;
+            return calls == 1
+                ? throw new HttpRequestException(HttpRequestError.ConnectionError)
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(SampleRss) };
+        });
+
+        var result = await service.RefreshFeedAsync(feedId, CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.Equal(2, calls);
+    }
+
     private static async Task<int> SeedRssFeedAsync(TestDbContextFactory factory)
     {
         await using var db = factory.CreateDbContext();

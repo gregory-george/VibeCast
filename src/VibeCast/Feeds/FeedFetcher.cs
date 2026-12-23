@@ -24,7 +24,7 @@ internal sealed class FeedFetcher(HttpClient httpClient)
         // Reject up front when the server advertises an oversized body.
         if (response.Content.Headers.ContentLength is { } declared && declared > MaxFeedBytes)
         {
-            throw new HttpRequestException($"Feed body exceeds the {MaxFeedBytes / (1024 * 1024)} MB limit.");
+            throw OversizedBody();
         }
 
         await using var contentStream = await response.Content.ReadAsStreamAsync(ct);
@@ -50,10 +50,14 @@ internal sealed class FeedFetcher(HttpClient httpClient)
             total += read;
             if (total > MaxFeedBytes)
             {
-                throw new HttpRequestException($"Feed body exceeds the {MaxFeedBytes / (1024 * 1024)} MB limit.");
+                throw OversizedBody();
             }
 
             await destination.WriteAsync(buffer.AsMemory(0, read), ct);
         }
     }
+
+    // The error code tells FeedRefreshService this isn't a network failure, so it won't retry.
+    private static HttpRequestException OversizedBody() =>
+        new(HttpRequestError.ConfigurationLimitExceeded, $"Feed body exceeds the {MaxFeedBytes / (1024 * 1024)} MB limit.");
 }
