@@ -3,6 +3,7 @@
 @inject AppConfig Config
 @inject FeedSubscriptionService SubscriptionService
 @inject IJSRuntime JS
+@inject ILogger<Settings> Logger
 @implements IDisposable
 @implements IAsyncDisposable
 @using VibeCast.AppHost
@@ -277,8 +278,19 @@
         Config.Save();
         FlashSaved("theme");
 
-        themeModule ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/theme.js");
-        await themeModule.InvokeVoidAsync("setTheme", theme);
+        try
+        {
+            themeModule ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/theme.js");
+            await themeModule.InvokeVoidAsync("setTheme", theme);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException or JSDisconnectedException)
+        {
+            // The tab went away. The theme is saved, so the next page load applies it.
+        }
+        catch (JSException ex)
+        {
+            Logger.LogWarning(ex, "Could not apply the theme to the open page");
+        }
     }
 
     private void UpdateAutoRefreshIntervalAsync(ChangeEventArgs e)
@@ -356,7 +368,6 @@
     {
         isImporting = true;
         importSummary = null;
-        StateHasChanged();
 
         try
         {
@@ -409,7 +420,6 @@
         finally
         {
             isImporting = false;
-            StateHasChanged();
         }
     }
 
@@ -424,7 +434,13 @@
     {
         if (themeModule is not null)
         {
-            await themeModule.DisposeAsync();
+            try
+            {
+                await themeModule.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+            }
         }
     }
 }

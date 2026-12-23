@@ -43,4 +43,6 @@ paths:
 - `NowPlaying` sits outside the router so that playback survives navigation.
 - `scrubber.js` draws and updates the position bar in the browser. Its container belongs to that
   script: Blazor must never render children into it.
+- In `NowPlaying`, call the player scripts through `TryInvokeVoidAsync`, `TryInvokeAsync` and
+  `ImportAsync`. An unhandled script error ends the circuit, and playback control with it.
 - Audio uses our controls. `<video>` keeps the browser's, which are its only volume control.

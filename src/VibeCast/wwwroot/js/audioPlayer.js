@@ -69,8 +69,8 @@ export function init(mediaEl, dotNetRef) {
 
 // The browser rejects a pending play() promise when a new load is started
 // before it resolves (rapid episode switches, re-render). That AbortError is
-// expected and harmless, but if it propagates back across JSInterop it becomes
-// an unhandled JSException that tears down the Blazor circuit. Swallow it here.
+// expected and harmless, so swallow it here rather than have NowPlaying log it
+// as a failed call.
 function safePlay(mediaEl) {
     return mediaEl.play().catch(err => {
         if (err && err.name === 'AbortError') {

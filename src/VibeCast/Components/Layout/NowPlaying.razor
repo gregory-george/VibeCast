@@ -2,6 +2,7 @@
 @inject PlaybackService PlaybackService
 @inject IJSRuntime JS
 @inject VibeCast.AppHost.AppConfig Config
+@inject ILogger<NowPlaying> Logger
 @using System.Diagnostics
 @using VibeCast.Playback
 
@@ -198,11 +199,11 @@ else if (PlaybackService.PendingPlayError is { } pendingError)
         {
             if (isExpanded)
             {
-                await uiModule.InvokeVoidAsync("addEscapeListener", dotNetRef);
+                await TryInvokeVoidAsync(uiModule, "addEscapeListener", dotNetRef);
             }
             else
             {
-                await uiModule.InvokeVoidAsync("removeEscapeListener");
+                await TryInvokeVoidAsync(uiModule, "removeEscapeListener");
             }
         }
     }
@@ -224,7 +225,7 @@ else if (PlaybackService.PendingPlayError is { } pendingError)
             dotNetRef = DotNetObjectReference.Create(this);
             saveTimer = new PeriodicTimer(TimeSpan.FromSeconds(5));
             saveLoopTask = SavePositionLoopAsync(lifetimeCts.Token);
-            uiModule = await JS.InvokeAsync<IJSObjectReference>("import", "./js/nowPlayingUi.js");
+            uiModule = await ImportAsync("./js/nowPlayingUi.js");
         }
 
         var current = PlaybackService.Current;
@@ -238,41 +239,57 @@ else if (PlaybackService.PendingPlayError is { } pendingError)
 
         if (current.IsRss)
         {
-            audioModule ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/audioPlayer.js");
-            await audioModule.InvokeVoidAsync("init", audioElement, dotNetRef);
-            await audioModule.InvokeVoidAsync("setSource", audioElement, current.MediaUrl, current.InitialPositionSeconds, current.EpisodeId, current.StartAtEnd);
+            audioModule ??= await ImportAsync("./js/audioPlayer.js");
+            if (audioModule is null)
+            {
+                return;
+            }
+
+            await TryInvokeVoidAsync(audioModule, "init", audioElement, dotNetRef);
+            // Carry on if this fails: the browser may only have refused to start playing by
+            // itself, and the user can still press Play.
+            await TryInvokeVoidAsync(audioModule, "setSource", audioElement, current.MediaUrl, current.InitialPositionSeconds, current.EpisodeId, current.StartAtEnd);
             // Snap to the closest selectable step so a config value that isn't an exact
             // step (e.g. 1.75) still selects an option instead of showing a blank control.
             rssRate = RssRates.OrderBy(r => Math.Abs(r - Config.DefaultPlaybackSpeed)).First();
-            await audioModule.InvokeVoidAsync("setRate", audioElement, (double)rssRate);
+            await TryInvokeVoidAsync(audioModule, "setRate", audioElement, (double)rssRate);
             if (!current.IsVideo)
             {
-                await audioModule.InvokeVoidAsync("setVolume", audioElement, volume / 100.0);
+                await TryInvokeVoidAsync(audioModule, "setVolume", audioElement, volume / 100.0);
             }
         }
         else
         {
-            youtubeModule ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/youtubePlayer.js");
+            youtubeModule ??= await ImportAsync("./js/youtubePlayer.js");
+            if (youtubeModule is null)
+            {
+                return;
+            }
+
             ccEnabled = Config.ClosedCaptionsEnabled;
-            await youtubeModule.InvokeVoidAsync("init", youtubeElementId, current.YouTubeVideoId, current.InitialPositionSeconds, dotNetRef, ccEnabled, current.EpisodeId, current.StartAtEnd);
-            youtubeRates = (await youtubeModule.InvokeAsync<double[]>("getAvailablePlaybackRates")).ToList();
+            if (!await TryInvokeVoidAsync(youtubeModule, "init", youtubeElementId, current.YouTubeVideoId, current.InitialPositionSeconds, dotNetRef, ccEnabled, current.EpisodeId, current.StartAtEnd))
+            {
+                return; // no player: not marked as loaded, so the next render tries again
+            }
+
+            youtubeRates = (await TryInvokeAsync<double[]>(youtubeModule, "getAvailablePlaybackRates") ?? []).ToList();
             // YouTube's embed only honors its own native stepped menu, so pick the
             // closest available rate to the configured default rather than faking it.
             youtubeRate = youtubeRates.Count > 0
                 ? youtubeRates.OrderBy(r => Math.Abs(r - (double)Config.DefaultPlaybackSpeed)).First()
                 : 1.0;
-            await youtubeModule.InvokeVoidAsync("setPlaybackRate", youtubeRate);
+            await TryInvokeVoidAsync(youtubeModule, "setPlaybackRate", youtubeRate);
             StateHasChanged();
         }
 
         loadedEpisodeId = current.EpisodeId;
         loadedIsRss = current.IsRss;
 
-        scrubberModule ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/scrubber.js");
+        scrubberModule ??= await ImportAsync("./js/scrubber.js");
         // Closed or switched while the player was loading: that episode's own load attaches it.
-        if (PlaybackService.Current?.EpisodeId == current.EpisodeId)
+        if (scrubberModule is not null && PlaybackService.Current?.EpisodeId == current.EpisodeId)
         {
-            await scrubberModule.InvokeVoidAsync("attach", scrubberElement, current.IsRss ? audioElement : null);
+            await TryInvokeVoidAsync(scrubberModule, "attach", scrubberElement, current.IsRss ? audioElement : null);
         }
     }
 
@@ -289,16 +306,20 @@ else if (PlaybackService.PendingPlayError is { } pendingError)
             return;
         }
 
+        var succeeded = true;
         if (shouldBeActive)
         {
-            await uiModule!.InvokeVoidAsync("initVideoResize", videoWrapElement, resizeHandleElement, dotNetRef, Config.VideoPlayerHeightPx);
+            succeeded = await TryInvokeVoidAsync(uiModule!, "initVideoResize", videoWrapElement, resizeHandleElement, dotNetRef, Config.VideoPlayerHeightPx);
         }
         else if (isVideoVisible)
         {
-            await uiModule!.InvokeVoidAsync("endVideoResize", videoWrapElement);
+            succeeded = await TryInvokeVoidAsync(uiModule!, "endVideoResize", videoWrapElement);
         }
 
-        videoResizeActive = shouldBeActive;
+        if (succeeded)
+        {
+            videoResizeActive = shouldBeActive;
+        }
     }
 
     private async Task SyncSkipListenerAsync(PlaybackState? current)
@@ -309,16 +330,20 @@ else if (PlaybackService.PendingPlayError is { } pendingError)
             return;
         }
 
+        bool succeeded;
         if (shouldBeActive)
         {
-            await uiModule!.InvokeVoidAsync("addSkipListener", dotNetRef);
+            succeeded = await TryInvokeVoidAsync(uiModule!, "addSkipListener", dotNetRef);
         }
         else
         {
-            await uiModule!.InvokeVoidAsync("removeSkipListener");
+            succeeded = await TryInvokeVoidAsync(uiModule!, "removeSkipListener");
         }
 
-        skipListenerActive = shouldBeActive;
+        if (succeeded)
+        {
+            skipListenerActive = shouldBeActive;
+        }
     }
 
     [JSInvokable]
@@ -340,10 +365,14 @@ else if (PlaybackService.PendingPlayError is { } pendingError)
                 return;
             }
 
-            var currentTime = await audioModule.InvokeAsync<double>("getCurrentTime", audioElement);
-            var duration = await audioModule.InvokeAsync<double>("getDuration", audioElement);
+            if (await TryInvokeAsync<double?>(audioModule, "getCurrentTime", audioElement) is not { } currentTime
+                || await TryInvokeAsync<double?>(audioModule, "getDuration", audioElement) is not { } duration)
+            {
+                return;
+            }
+
             var newTime = ClampSeekTarget(currentTime + deltaSeconds, duration);
-            await audioModule.InvokeVoidAsync("seek", audioElement, newTime);
+            await TryInvokeVoidAsync(audioModule, "seek", audioElement, newTime);
         }
         else
         {
@@ -352,10 +381,14 @@ else if (PlaybackService.PendingPlayError is { } pendingError)
                 return;
             }
 
-            var currentTime = await youtubeModule.InvokeAsync<double>("getCurrentTime");
-            var duration = await youtubeModule.InvokeAsync<double>("getDuration");
+            if (await TryInvokeAsync<double?>(youtubeModule, "getCurrentTime") is not { } currentTime
+                || await TryInvokeAsync<double?>(youtubeModule, "getDuration") is not { } duration)
+            {
+                return;
+            }
+
             var newTime = ClampSeekTarget(currentTime + deltaSeconds, duration);
-            await youtubeModule.InvokeVoidAsync("seekTo", newTime);
+            await TryInvokeVoidAsync(youtubeModule, "seekTo", newTime);
         }
     }
 
@@ -379,7 +412,7 @@ else if (PlaybackService.PendingPlayError is { } pendingError)
     {
         if (audioModule is not null)
         {
-            await audioModule.InvokeVoidAsync("setRate", audioElement, (double)rssRate);
+            await TryInvokeVoidAsync(audioModule, "setRate", audioElement, (double)rssRate);
         }
     }
 
@@ -387,7 +420,7 @@ else if (PlaybackService.PendingPlayError is { } pendingError)
     {
         if (youtubeModule is not null)
         {
-            await youtubeModule.InvokeVoidAsync("setPlaybackRate", youtubeRate);
+            await TryInvokeVoidAsync(youtubeModule, "setPlaybackRate", youtubeRate);
         }
     }
 
@@ -410,7 +443,7 @@ else if (PlaybackService.PendingPlayError is { } pendingError)
         volume = Math.Clamp(value, 0, 100);
         if (audioModule is not null)
         {
-            await audioModule.InvokeVoidAsync("setVolume", audioElement, volume / 100.0);
+            await TryInvokeVoidAsync(audioModule, "setVolume", audioElement, volume / 100.0);
         }
     }
 
@@ -419,7 +452,7 @@ else if (PlaybackService.PendingPlayError is { } pendingError)
         ccEnabled = !ccEnabled;
         if (youtubeModule is not null)
         {
-            await youtubeModule.InvokeVoidAsync("setCaptionsEnabled", ccEnabled);
+            await TryInvokeVoidAsync(youtubeModule, "setCaptionsEnabled", ccEnabled);
         }
     }
 
@@ -439,11 +472,11 @@ else if (PlaybackService.PendingPlayError is { } pendingError)
 
             if (isPlaying)
             {
-                await audioModule.InvokeVoidAsync("pause", audioElement);
+                await TryInvokeVoidAsync(audioModule, "pause", audioElement);
             }
             else
             {
-                await audioModule.InvokeVoidAsync("play", audioElement);
+                await TryInvokeVoidAsync(audioModule, "play", audioElement);
             }
         }
         else
@@ -455,11 +488,11 @@ else if (PlaybackService.PendingPlayError is { } pendingError)
 
             if (isPlaying)
             {
-                await youtubeModule.InvokeVoidAsync("pause");
+                await TryInvokeVoidAsync(youtubeModule, "pause");
             }
             else
             {
-                await youtubeModule.InvokeVoidAsync("play");
+                await TryInvokeVoidAsync(youtubeModule, "play");
             }
         }
     }
@@ -517,6 +550,61 @@ else if (PlaybackService.PendingPlayError is { } pendingError)
             YouTubeStatePaused => OnPaused(episodeId, seconds),
             _ => Task.CompletedTask,
         };
+    }
+
+    // Calls into the browser go through these three. A failure there (a closed tab, a play
+    // request the browser refuses) must not take down the circuit, and the player with it.
+    private async Task<IJSObjectReference?> ImportAsync(string path)
+    {
+        try
+        {
+            return await JS.InvokeAsync<IJSObjectReference>("import", path);
+        }
+        catch (Exception ex) when (IsInteropFailure(ex))
+        {
+            LogInteropFailure(ex, path);
+            return null;
+        }
+    }
+
+    private async Task<bool> TryInvokeVoidAsync(IJSObjectReference module, string function, params object?[] args)
+    {
+        try
+        {
+            await module.InvokeVoidAsync(function, args);
+            return true;
+        }
+        catch (Exception ex) when (IsInteropFailure(ex))
+        {
+            LogInteropFailure(ex, function);
+            return false;
+        }
+    }
+
+    // For a number, ask for a nullable one, so that a failure can't be mistaken for 0.
+    private async Task<T?> TryInvokeAsync<T>(IJSObjectReference module, string function, params object?[] args)
+    {
+        try
+        {
+            return await module.InvokeAsync<T>(function, args);
+        }
+        catch (Exception ex) when (IsInteropFailure(ex))
+        {
+            LogInteropFailure(ex, function);
+            return default;
+        }
+    }
+
+    private static bool IsInteropFailure(Exception ex) =>
+        ex is JSException or JSDisconnectedException or OperationCanceledException or ObjectDisposedException;
+
+    // The others only mean that the tab went away or stopped answering.
+    private void LogInteropFailure(Exception ex, string target)
+    {
+        if (ex is JSException)
+        {
+            Logger.LogWarning(ex, "Player script call failed: {Target}", target);
+        }
     }
 
     private async Task SavePositionLoopAsync(CancellationToken ct)
