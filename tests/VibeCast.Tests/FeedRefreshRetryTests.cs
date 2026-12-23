@@ -151,7 +151,7 @@ public class FeedRefreshRetryTests
             feedFetcher,
             new DownloadQueue(tracker),
             new RetentionService(factory, tracker, config, NullLogger<RetentionService>.Instance),
-            new FeedArtworkService(inertClient, factory, NullLogger<FeedArtworkService>.Instance),
+            new FeedArtworkService(inertClient, factory, new FeedRefreshNotifier(), NullLogger<FeedArtworkService>.Instance),
             new YouTubeChannelResolver(inertClient),
             new YouTubeDurationService(inertClient, factory, NullLogger<YouTubeDurationService>.Instance),
             new FeedRefreshNotifier(),

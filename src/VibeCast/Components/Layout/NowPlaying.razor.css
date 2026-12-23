@@ -1,59 +1,40 @@
+/* The last row of the page shell (MainLayout.razor.css), so whatever it grows to, the page
+   above gives up the space instead of hiding behind it. Midnight blue in both themes. */
 .now-playing {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    z-index: 900;
+    flex: none;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 1rem;
-    background: var(--vc-player-surface);
+    gap: 0.75rem 1.4rem;
+    margin: 0;
+    padding: 0.85rem 1.25rem;
+    background: var(--vc-player);
     color: var(--vc-player-text);
-    padding: 0.55rem 1rem;
-    border-top: 1px solid var(--vc-player-accent);
-    box-shadow: 0 -2px 16px rgba(12, 26, 51, 0.55), 0 -1px 0 rgba(70, 200, 255, 0.25);
-    font-family: inherit;
+    --vc-focus: var(--vc-side-marker);
+    animation: vc-rise 0.2s ease-out;
 }
 
-.now-playing-expanded {
-    top: 0;
-    z-index: 1000;
-    flex-direction: column;
-    align-items: stretch;
+.now-playing-message {
     justify-content: center;
     gap: 0.75rem;
-    padding: 1rem;
-    background: var(--vc-player-bg);
+    min-height: 3rem;
 }
 
-.now-playing-loading {
-    justify-content: center;
-    font-style: italic;
-    color: var(--vc-player-text-muted);
+.now-playing-media {
+    display: none;
 }
 
-.now-playing-error {
-    flex-direction: row;
-    justify-content: center;
-    align-items: center;
-    gap: 0.75rem;
-    color: var(--vc-player-text);
-}
+    .now-playing-media.has-video {
+        display: flex;
+    }
 
 .now-playing-info {
+    flex: 1 1 13rem;
+    min-width: 0;
+    max-width: 24rem;
     display: flex;
     align-items: center;
-    gap: 0.6rem;
-    min-width: 10rem;
-    max-width: 14rem;
-}
-
-.now-playing-art {
-    width: 2.5rem;
-    height: 2.5rem;
-    flex-shrink: 0;
-    border-radius: 4px;
-    object-fit: cover;
+    gap: 0.9rem;
 }
 
 .now-playing-text {
@@ -68,151 +49,274 @@
 }
 
 .now-playing-feed {
-    font-size: 0.8rem;
-    color: var(--vc-player-text-muted);
+    font-size: 0.87rem;
+    color: var(--vc-player-muted);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-.now-playing-media {
+.now-playing button {
+    flex: none;
+    min-width: 2.6rem;
+    height: 2.6rem;
+    min-height: 0;
+    padding: 0;
+    border-radius: 999px;
+    background: none;
+    color: inherit;
+}
+
+    .now-playing button:hover:not(:disabled) {
+        background: var(--vc-player-raised);
+    }
+
+.now-playing button.dismiss {
+    padding-inline: 1rem;
+    background: var(--vc-player-raised);
+}
+
+.now-playing-transport {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    flex-grow: 1;
+    gap: 0.35rem;
 }
 
-.now-playing-video-wrap {
-    width: auto;
-    height: 150px;
-    aspect-ratio: 16 / 9;
-    flex-shrink: 0;
-    line-height: 0;
+    .now-playing-transport .skip {
+        font-size: 0.93rem;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .now-playing-transport .play, .now-playing-transport .play:hover:not(:disabled) {
+        width: 3.4rem;
+        height: 3.4rem;
+        background: var(--feed-accent);
+        color: var(--vc-ink);
+    }
+
+        .now-playing-transport .play:hover:not(:disabled) {
+            filter: brightness(1.08);
+        }
+
+/* js/scrubber.js builds the contents, so none of it carries this component's scope. */
+.now-playing-scrubber {
+    flex: 3 1 18rem;
+    min-width: 0;
+    min-height: 2.6rem;
 }
 
-.now-playing-video-wrap video {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    background: #000;
+    .now-playing-scrubber ::deep .scrubber {
+        display: flex;
+        align-items: center;
+        gap: 0.8rem;
+    }
+
+    .now-playing-scrubber ::deep .scrubber-time {
+        min-width: 3rem;
+        font-size: 0.93rem;
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+        white-space: nowrap;
+    }
+
+        .now-playing-scrubber ::deep .scrubber-time:last-child {
+            text-align: left;
+        }
+
+    .now-playing-scrubber ::deep .scrubber-track {
+        position: relative;
+        flex: 1;
+        min-width: 0;
+        height: 2.6rem;
+    }
+
+        .now-playing-scrubber ::deep .scrubber-track svg {
+            position: absolute;
+            left: 8px;
+            top: calc(50% - 12px);
+            width: calc(100% - 16px);
+            height: 24px;
+            fill: none;
+            stroke-width: 4;
+            stroke-linecap: round;
+            overflow: visible;
+            pointer-events: none;
+        }
+
+    .now-playing-scrubber ::deep .scrubber-rest {
+        stroke: var(--vc-player-track);
+    }
+
+    .now-playing-scrubber ::deep .scrubber-wave {
+        stroke: var(--feed-accent);
+        transform-origin: 0 12px;
+        transform: scaleY(0.01);
+        transition: transform 0.3s ease;
+        vector-effect: non-scaling-stroke;
+    }
+
+    /* The wave is one wavelength (18px) longer than the track on the left; sliding it by
+       that much loops seamlessly. */
+    .now-playing-scrubber ::deep .playing .scrubber-wave {
+        transform: none;
+        animation: scrubber-wave 1.4s linear infinite;
+    }
+
+    .now-playing-scrubber ::deep .scrubber-input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        appearance: none;
+        background: none;
+        border-radius: 8px;
+        cursor: pointer;
+    }
+
+        .now-playing-scrubber ::deep .scrubber-input:disabled {
+            cursor: default;
+        }
+
+        .now-playing-scrubber ::deep .scrubber-input::-webkit-slider-thumb {
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #ffffff;
+        }
+
+        .now-playing-scrubber ::deep .scrubber-input::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            border: 0;
+            border-radius: 50%;
+            background: #ffffff;
+        }
+
+@keyframes scrubber-wave {
+    from {
+        transform: translateX(0);
+    }
+
+    to {
+        transform: translateX(18px);
+    }
 }
 
+.now-playing-options {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+    .now-playing-options select {
+        height: 2.6rem;
+        padding: 0 0.7rem;
+        border: 1px solid transparent;
+        border-radius: 999px;
+        background: var(--vc-player-raised);
+        color: var(--vc-player-text);
+        font-weight: 600;
+        color-scheme: dark;
+        cursor: pointer;
+    }
+
+    .now-playing-options .cc {
+        color: var(--vc-player-muted);
+    }
+
+        .now-playing-options .cc.on, .now-playing-options .cc.on:hover:not(:disabled) {
+            background: var(--feed-accent);
+            color: var(--vc-ink);
+        }
+
+.volume {
+    display: flex;
+    align-items: center;
+}
+
+    .volume input {
+        width: 5.5rem;
+        height: 2.6rem;
+        margin: 0;
+        accent-color: var(--feed-accent);
+        color-scheme: dark;
+        cursor: pointer;
+    }
+
+.now-playing-divider {
+    align-self: stretch;
+    width: 1px;
+    margin: 0.45rem 0.35rem;
+    background: var(--vc-player-track);
+}
+
+/* Video. The wrap's height is set by dragging the handle (js/nowPlayingUi.js); it never
+   takes more than half the window from the page above. */
 .video-resize-group {
     display: flex;
     flex-direction: column;
     align-items: center;
-    flex-shrink: 0;
 }
 
 .video-resize-handle {
     width: 60px;
     height: 6px;
-    margin-bottom: 4px;
+    margin-bottom: 6px;
     border-radius: 3px;
-    background: var(--vc-player-border);
+    background: var(--vc-player-track);
     cursor: ns-resize;
-    flex-shrink: 0;
     touch-action: none;
 }
 
-.video-resize-handle:hover,
-.video-resize-handle:active {
-    background: var(--vc-player-accent);
-}
+    .video-resize-handle:hover,
+    .video-resize-handle:active {
+        background: var(--feed-accent);
+    }
 
-.speed-control {
-    font-size: 0.85rem;
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-    color: var(--vc-player-text-muted);
-}
-
-.speed-control select {
-    color: var(--vc-player-text);
-    background: var(--vc-player-surface-2);
-    border: 1px solid var(--vc-player-border);
-    border-radius: var(--vc-radius-sm);
-    padding: 0.2rem 0.3rem;
-}
-
-.speed-control input[type="checkbox"] {
-    accent-color: var(--vc-player-accent);
-}
-
-.now-playing-actions {
-    display: flex;
-    gap: 0.5rem;
-    flex-shrink: 0;
-}
-
-.now-playing-actions button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 2rem;
-    height: 2rem;
-    background: var(--vc-player-surface-2);
-    color: var(--vc-player-text);
-    border: 1px solid var(--vc-player-border);
-    border-radius: var(--vc-radius-sm);
-    padding: 0.35rem;
-    line-height: 1;
-    cursor: pointer;
-    transition: background 0.12s ease, border-color 0.12s ease;
-}
-
-.now-playing-actions button svg {
-    width: 1.1rem;
-    height: 1.1rem;
-    display: block;
-}
-
-.now-playing-divider {
-    align-self: stretch;
-    width: 1px;
-    margin: 0.15rem 0.25rem;
-    background: var(--vc-player-border);
-    flex-shrink: 0;
-}
-
-.now-playing-actions button:hover {
-    background: var(--vc-player-border);
-    border-color: var(--vc-player-accent);
-}
-
-.now-playing-expanded .now-playing-info {
-    max-width: none;
-    text-align: center;
-}
-
-.now-playing-expanded .now-playing-media {
-    flex-direction: column;
-    align-items: stretch;
-    justify-content: center;
-    flex-grow: 1;
-    min-height: 0;
-}
-
-.now-playing-expanded .video-resize-group {
-    align-items: stretch;
-    flex-grow: 1;
-    min-height: 0;
-}
-
-.now-playing-expanded .now-playing-video-wrap {
-    width: 100%;
-    height: 100%;
-    max-height: 100%;
+.now-playing-video-wrap {
+    width: auto;
+    height: 150px;
+    max-width: 100%;
+    max-height: 50vh;
     aspect-ratio: 16 / 9;
-    margin: 0 auto;
+    overflow: hidden;
+    border-radius: 12px;
+    line-height: 0;
 }
 
-.now-playing-expanded .now-playing-video-wrap video {
-    object-fit: contain;
-    background: #000;
+    .now-playing-video-wrap video {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        background: #000;
+    }
+
+/* Theater mode: the video fills the window above a single row of controls. */
+.now-playing-expanded {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    align-content: stretch;
+    animation: none;
 }
 
-.now-playing-expanded .now-playing-actions {
-    justify-content: center;
-}
+    .now-playing-expanded .now-playing-media {
+        flex: 1 1 100%;
+        height: calc(100% - 5rem);
+    }
+
+    .now-playing-expanded .video-resize-group {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .now-playing-expanded .now-playing-video-wrap {
+        width: 100%;
+        height: 100%;
+        max-height: none;
+        aspect-ratio: auto;
+        background: #000;
+    }

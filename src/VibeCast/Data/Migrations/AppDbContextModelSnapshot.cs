@@ -125,6 +125,9 @@ namespace VibeCast.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("AccentColor")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("ArtworkDownloadedUrl")
                         .HasColumnType("TEXT");
 

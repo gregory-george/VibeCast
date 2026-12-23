@@ -42,4 +42,14 @@ public class DownloadProgressSnapshotTests
         Assert.DoesNotContain("%", result);
         Assert.EndsWith("MB", result);
     }
+
+    [Theory]
+    [InlineData(5L, 10L, 50)]
+    [InlineData(0L, 10L, 0)]
+    // A server that under-declares its size must not push a progress bar past the end.
+    [InlineData(15L, 10L, 100)]
+    [InlineData(5L, 0L, null)]
+    [InlineData(5L, null, null)]
+    public void PercentComplete_IsWholePercentOfKnownTotal(long bytes, long? total, int? expected) =>
+        Assert.Equal(expected, Snapshot(DownloadStatus.Downloading, bytes, total).PercentComplete);
 }

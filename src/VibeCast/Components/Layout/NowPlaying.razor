@@ -7,19 +7,8 @@
 
 @if (PlaybackService.Current is { } current)
 {
-    <div class="now-playing @(isExpanded ? "now-playing-expanded" : "")">
-        <div class="now-playing-info">
-            @if (current.ArtworkUrl is not null && !isExpanded)
-            {
-                <img class="now-playing-art" src="@current.ArtworkUrl" alt="" />
-            }
-            <div class="now-playing-text">
-                <div class="now-playing-title">@current.Title</div>
-                <div class="now-playing-feed">@current.FeedTitle</div>
-            </div>
-        </div>
-
-        <div class="now-playing-media">
+    <section class="now-playing @(isExpanded ? "now-playing-expanded" : "")" aria-label="Now playing" style="@AccentColor.ToStyle(current.AccentColor)">
+        <div class="now-playing-media @(current.IsVideo ? "has-video" : null)">
             @if (current.IsRss)
             {
                 @if (current.IsVideo)
@@ -36,17 +25,8 @@
                 }
                 else
                 {
-                    <audio @ref="audioElement" controls></audio>
+                    <audio @ref="audioElement"></audio>
                 }
-                <label class="speed-control">
-                    Speed
-                    <select @bind="rssRate" @bind:after="OnRssRateChangedAsync">
-                        @foreach (var rate in RssRates)
-                        {
-                            <option value="@rate">@rate.ToString("0.0")x</option>
-                        }
-                    </select>
-                </label>
             }
             else
             {
@@ -59,102 +39,94 @@
                         <div id="@youtubeElementId"></div>
                     </div>
                 </div>
-                @if (youtubeRates.Count > 0)
-                {
-                    <label class="speed-control">
-                        Speed
-                        <select @bind="youtubeRate" @bind:after="OnYouTubeRateChangedAsync">
-                            @foreach (var rate in youtubeRates)
-                            {
-                                <option value="@rate">@rate.ToString("0.0##")x</option>
-                            }
-                        </select>
-                    </label>
-                }
-                <label class="speed-control">
-                    <input type="checkbox" checked="@ccEnabled" @onchange="OnCcChangedAsync" />
-                    CC
-                </label>
             }
         </div>
 
-        <div class="now-playing-actions">
-            <button @onclick="() => SkipAsync(-1)" title="Back @Config.SkipSeconds s" aria-label="Back @Config.SkipSeconds seconds">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <polyline points="11 17 6 12 11 7" />
-                    <polyline points="18 17 13 12 18 7" />
-                </svg>
+        <div class="now-playing-info">
+            @if (!current.IsVideo)
+            {
+                <FeedCover Title="@current.FeedTitle" Src="@current.ArtworkUrl" Accent="@current.AccentColor" Size="56" />
+            }
+            <div class="now-playing-text">
+                <div class="now-playing-title" title="@current.Title">@current.Title</div>
+                <div class="now-playing-feed">@current.FeedTitle</div>
+            </div>
+        </div>
+
+        <div class="now-playing-transport">
+            <button class="skip" @onclick="() => SkipAsync(-1)" title="Back @Config.SkipSeconds s" aria-label="Back @Config.SkipSeconds seconds">&minus;@Config.SkipSeconds</button>
+            <button class="play" @onclick="TogglePlayPauseAsync" title="@(isPlaying ? "Pause" : "Play")" aria-label="@(isPlaying ? "Pause" : "Play")">
+                <Icon Name="@(isPlaying ? IconName.Pause : IconName.Play)" Size="24" />
             </button>
-            <button @onclick="TogglePlayPauseAsync" title="@(isPlaying ? "Pause" : "Play")" aria-label="@(isPlaying ? "Pause" : "Play")">
-                @if (isPlaying)
+            <button class="skip" @onclick="() => SkipAsync(1)" title="Forward @Config.SkipSeconds s" aria-label="Forward @Config.SkipSeconds seconds">+@Config.SkipSeconds</button>
+        </div>
+
+        @* Filled in and kept up to date by js/scrubber.js. *@
+        <div class="now-playing-scrubber" @ref="scrubberElement"></div>
+
+        <div class="now-playing-options">
+            @if (current.IsRss)
+            {
+                <select aria-label="Playback speed" title="Playback speed" @bind="rssRate" @bind:after="OnRssRateChangedAsync">
+                    @foreach (var rate in RssRates)
+                    {
+                        <option value="@rate">@rate.ToString("0.0")x</option>
+                    }
+                </select>
+                @* Videos keep the browser's own controls, which include volume. *@
+                @if (!current.IsVideo)
                 {
-                    <svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true">
-                        <rect x="6" y="5" width="4" height="14" rx="1" />
-                        <rect x="14" y="5" width="4" height="14" rx="1" />
-                    </svg>
+                    <div class="volume">
+                        <button @onclick="ToggleMuteAsync" title="@(volume == 0 ? "Unmute" : "Mute")" aria-label="@(volume == 0 ? "Unmute" : "Mute")">
+                            <Icon Name="@(volume == 0 ? IconName.Muted : IconName.Volume)" />
+                        </button>
+                        <input type="range" min="0" max="100" step="5" aria-label="Volume" value="@volume" @oninput="OnVolumeInputAsync" />
+                    </div>
                 }
-                else
+            }
+            else
+            {
+                @if (youtubeRates.Count > 0)
                 {
-                    <svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true">
-                        <path d="M8 5v14l11-7z" />
-                    </svg>
+                    <select aria-label="Playback speed" title="Playback speed" @bind="youtubeRate" @bind:after="OnYouTubeRateChangedAsync">
+                        @foreach (var rate in youtubeRates)
+                        {
+                            <option value="@rate">@rate.ToString("0.0##")x</option>
+                        }
+                    </select>
                 }
-            </button>
-            <button @onclick="() => SkipAsync(1)" title="Forward @Config.SkipSeconds s" aria-label="Forward @Config.SkipSeconds seconds">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <polyline points="13 17 18 12 13 7" />
-                    <polyline points="6 17 11 12 6 7" />
-                </svg>
-            </button>
+                <button class="@(ccEnabled ? "cc on" : "cc")" aria-pressed="@(ccEnabled ? "true" : "false")" title="Closed captions" aria-label="Closed captions" @onclick="ToggleCcAsync">CC</button>
+            }
+
             <span class="now-playing-divider" aria-hidden="true"></span>
             @if (current.IsVideo)
             {
                 <button @onclick="ToggleExpanded" title="@(isExpanded ? "Collapse" : "Expand")" aria-label="@(isExpanded ? "Collapse" : "Expand")">
-                    @if (isExpanded)
-                    {
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <polyline points="4 14 10 14 10 20" />
-                            <polyline points="20 10 14 10 14 4" />
-                            <line x1="14" y1="10" x2="21" y2="3" />
-                            <line x1="3" y1="21" x2="10" y2="14" />
-                        </svg>
-                    }
-                    else
-                    {
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <polyline points="15 3 21 3 21 9" />
-                            <polyline points="9 21 3 21 3 15" />
-                            <line x1="21" y1="3" x2="14" y2="10" />
-                            <line x1="3" y1="21" x2="10" y2="14" />
-                        </svg>
-                    }
+                    <Icon Name="@(isExpanded ? IconName.Collapse : IconName.Expand)" />
                 </button>
             }
             <button @onclick="OpenExternal" title="Open in external app" aria-label="Open in external app">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                    <polyline points="15 3 21 3 21 9" />
-                    <line x1="10" y1="14" x2="21" y2="3" />
-                </svg>
+                <Icon Name="IconName.External" />
             </button>
             <button @onclick="StopPlaybackAsync" title="Close" aria-label="Close">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                    <line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
+                <Icon Name="IconName.Close" />
             </button>
         </div>
-    </div>
+    </section>
 }
 else if (PlaybackService.IsAwaitingDownload)
 {
-    <div class="now-playing now-playing-loading">Downloading episode&hellip; will play automatically when ready.</div>
+    <div class="now-playing now-playing-message" role="status">
+        <Icon Name="IconName.Download" />
+        <span>Downloading episode&hellip; it will play when ready.</span>
+    </div>
 }
 else if (PlaybackService.PendingPlayError is { } pendingError)
 {
-    <div class="now-playing now-playing-error">
+    <div class="now-playing now-playing-message" role="alert">
+        <Icon Name="IconName.Alert" />
         <span>@pendingError</span>
-        <button @onclick="DismissPendingPlayError">Dismiss</button>
+        <button class="dismiss" @onclick="DismissPendingPlayError">Dismiss</button>
     </div>
 }
 
@@ -166,6 +138,7 @@ else if (PlaybackService.PendingPlayError is { } pendingError)
     private IJSObjectReference? audioModule;
     private IJSObjectReference? youtubeModule;
     private IJSObjectReference? uiModule;
+    private IJSObjectReference? scrubberModule;
     private DotNetObjectReference<NowPlaying>? dotNetRef;
     private PeriodicTimer? saveTimer;
     private Task? saveLoopTask;
@@ -177,6 +150,11 @@ else if (PlaybackService.PendingPlayError is { } pendingError)
     private List<double> youtubeRates = [];
     private double youtubeRate = 1.0;
     private bool ccEnabled = true;
+    private ElementReference scrubberElement;
+
+    // Audio only, 0-100. Kept for as long as the tab is open, like the browser's own control.
+    private int volume = 100;
+    private int volumeBeforeMute = 100;
     private bool isExpanded;
     private ElementReference videoWrapElement;
     private ElementReference resizeHandleElement;
@@ -184,7 +162,14 @@ else if (PlaybackService.PendingPlayError is { } pendingError)
     private bool skipListenerActive;
     private bool isPlaying;
 
-    protected override void OnInitialized() => PlaybackService.Changed += OnPlaybackChanged;
+    protected override void OnInitialized()
+    {
+        PlaybackService.Changed += OnPlaybackChanged;
+        PlaybackService.ToggleRequested += OnToggleRequested;
+    }
+
+    // The library's Play/Pause button for the episode already loaded here.
+    private void OnToggleRequested() => _ = InvokeAsync(TogglePlayPauseAsync);
 
     private void DismissPendingPlayError() => PlaybackService.DismissPendingPlayError();
 
@@ -260,6 +245,10 @@ else if (PlaybackService.PendingPlayError is { } pendingError)
             // step (e.g. 1.75) still selects an option instead of showing a blank control.
             rssRate = RssRates.OrderBy(r => Math.Abs(r - Config.DefaultPlaybackSpeed)).First();
             await audioModule.InvokeVoidAsync("setRate", audioElement, (double)rssRate);
+            if (!current.IsVideo)
+            {
+                await audioModule.InvokeVoidAsync("setVolume", audioElement, volume / 100.0);
+            }
         }
         else
         {
@@ -278,6 +267,13 @@ else if (PlaybackService.PendingPlayError is { } pendingError)
 
         loadedEpisodeId = current.EpisodeId;
         loadedIsRss = current.IsRss;
+
+        scrubberModule ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/scrubber.js");
+        // Closed or switched while the player was loading: that episode's own load attaches it.
+        if (PlaybackService.Current?.EpisodeId == current.EpisodeId)
+        {
+            await scrubberModule.InvokeVoidAsync("attach", scrubberElement, current.IsRss ? audioElement : null);
+        }
     }
 
     private async Task SyncVideoResizeAsync(PlaybackState? current)
@@ -395,9 +391,32 @@ else if (PlaybackService.PendingPlayError is { } pendingError)
         }
     }
 
-    private async Task OnCcChangedAsync(ChangeEventArgs e)
+    private Task OnVolumeInputAsync(ChangeEventArgs e) =>
+        int.TryParse(e.Value as string, out var value) ? SetVolumeAsync(value) : Task.CompletedTask;
+
+    private Task ToggleMuteAsync()
     {
-        ccEnabled = e.Value is true;
+        if (volume == 0)
+        {
+            return SetVolumeAsync(volumeBeforeMute);
+        }
+
+        volumeBeforeMute = volume;
+        return SetVolumeAsync(0);
+    }
+
+    private async Task SetVolumeAsync(int value)
+    {
+        volume = Math.Clamp(value, 0, 100);
+        if (audioModule is not null)
+        {
+            await audioModule.InvokeVoidAsync("setVolume", audioElement, volume / 100.0);
+        }
+    }
+
+    private async Task ToggleCcAsync()
+    {
+        ccEnabled = !ccEnabled;
         if (youtubeModule is not null)
         {
             await youtubeModule.InvokeVoidAsync("setCaptionsEnabled", ccEnabled);
@@ -469,8 +488,14 @@ else if (PlaybackService.PendingPlayError is { } pendingError)
     [JSInvokable]
     public Task OnPlayStateChanged(bool playing)
     {
-        isPlaying = playing;
+        SetPlaying(playing);
         return InvokeAsync(StateHasChanged);
+    }
+
+    private void SetPlaying(bool playing)
+    {
+        isPlaying = playing;
+        PlaybackService.ReportPlaying(playing);
     }
 
     private const int YouTubeStateEnded = 0;
@@ -482,7 +507,7 @@ else if (PlaybackService.PendingPlayError is { } pendingError)
     {
         if (state is YouTubeStatePlaying or YouTubeStatePaused or YouTubeStateEnded)
         {
-            isPlaying = state == YouTubeStatePlaying;
+            SetPlaying(state == YouTubeStatePlaying);
             StateHasChanged();
         }
 
@@ -582,6 +607,7 @@ else if (PlaybackService.PendingPlayError is { } pendingError)
     public async ValueTask DisposeAsync()
     {
         PlaybackService.Changed -= OnPlaybackChanged;
+        PlaybackService.ToggleRequested -= OnToggleRequested;
         lifetimeCts.Cancel();
         saveTimer?.Dispose();
 
@@ -609,6 +635,12 @@ else if (PlaybackService.PendingPlayError is { } pendingError)
             if (youtubeModule is not null)
             {
                 await youtubeModule.DisposeAsync();
+            }
+
+            if (scrubberModule is not null)
+            {
+                await scrubberModule.InvokeVoidAsync("detach");
+                await scrubberModule.DisposeAsync();
             }
 
             if (uiModule is not null)

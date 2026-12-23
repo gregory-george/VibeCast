@@ -1,0 +1,19 @@
+.feed-cover {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: var(--cover-size);
+    height: var(--cover-size);
+    overflow: hidden;
+    border-radius: calc(var(--cover-size) * 0.22);
+    background: var(--feed-accent);
+    color: var(--vc-ink);
+    font: 700 calc(var(--cover-size) * 0.5) / 1 var(--vc-font-display);
+    user-select: none;
+}
+
+    .feed-cover img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }

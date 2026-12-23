@@ -237,6 +237,7 @@ internal static class HostRunner
         builder.Services.AddScoped<FeedRefreshService>();
         builder.Services.AddScoped<EpisodeStateService>();
         builder.Services.AddScoped<PlaybackService>();
+        builder.Services.AddScoped<Components.LibrarySelection>();
         builder.Services.AddScoped<RetentionService>();
         builder.Services.AddScoped<Opml.OpmlService>();
         builder.Services.AddSingleton<ShowNotesSanitizer>();

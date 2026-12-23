@@ -1,8 +1,16 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
 
-@Body
-
-<NowPlaying @rendermode="InteractiveServer" />
+@* The player is a row of the shell rather than an overlay, so it never covers the page:
+   whatever its height (a video can be dragged up to 500px), the panes above it shrink. *@
+<div class="shell">
+    <div class="shell-body">
+        <Sidebar @rendermode="InteractiveServer" />
+        <main class="shell-content">
+            @Body
+        </main>
+    </div>
+    <NowPlaying @rendermode="InteractiveServer" />
+</div>
 
 <div id="blazor-error-ui" data-nosnippet>
     An unhandled error has occurred.

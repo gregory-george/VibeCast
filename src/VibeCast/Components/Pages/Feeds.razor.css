@@ -1,0 +1,162 @@
+.add-feed {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-bottom: 1rem;
+}
+
+    .add-feed input {
+        flex: 1 1 18rem;
+        max-width: 34rem;
+        min-height: 2.75rem;
+        padding-inline: 1rem;
+    }
+
+    .add-feed button {
+        min-height: 2.75rem;
+        padding-inline: 1.3rem;
+    }
+
+.feed-message {
+    margin: 0 0 1rem;
+}
+
+.feed-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 1.5rem 0 0.75rem;
+}
+
+    .feed-toolbar label {
+        color: var(--vc-text-muted);
+    }
+
+.feed-total {
+    margin-right: auto;
+    font: 700 1.15rem/1.3 var(--vc-font-display);
+}
+
+.icon-button {
+    flex: none;
+    width: 2.4rem;
+    padding: 0;
+}
+
+.feed-list {
+    display: grid;
+    gap: 0.6rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.feed-card {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.85rem 1rem;
+    border-radius: var(--vc-radius);
+    background: var(--vc-surface-2);
+}
+
+    .feed-card .icon-button {
+        background: none;
+    }
+
+        .feed-card .icon-button:hover:not(:disabled) {
+            background: var(--vc-surface-3);
+        }
+
+.feed-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.feed-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.1rem 0.6rem;
+    font-weight: 600;
+    font-size: 1.05rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.feed-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1rem;
+    font-size: 0.9rem;
+    color: var(--vc-text-muted);
+}
+
+.feed-error {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.35rem;
+    margin-top: 0.2rem;
+    font-size: 0.9rem;
+    color: var(--vc-danger);
+    overflow-wrap: anywhere;
+}
+
+    .feed-error ::deep .icon {
+        margin-top: 0.15rem;
+    }
+
+/* Paused feeds: struck through and faded, so a disabled feed is unmistakable at a glance.
+   Its menu stays full-strength -- a faded "Resume" would read as unavailable. */
+.feed-card.paused .feed-title {
+    text-decoration: line-through;
+    color: var(--vc-text-muted);
+}
+
+.feed-card.paused ::deep .feed-cover {
+    opacity: 0.45;
+}
+
+.paused-badge {
+    padding: 0.05rem 0.6rem;
+    border-radius: 999px;
+    background: var(--vc-surface-3);
+    font-size: 0.84rem;
+}
+
+.feed-confirm {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+    .feed-confirm button {
+        background: var(--vc-surface-3);
+    }
+
+        .feed-confirm button.danger:hover:not(:disabled) {
+            background: var(--vc-danger);
+        }
+
+.menu-field {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 2.6rem;
+    padding: 0 0.7rem;
+}
+
+    .menu-field input[type="number"] {
+        width: 5.5rem;
+    }
+
+.menu-note {
+    padding: 0.2rem 0.7rem 0.4rem;
+    font-size: 0.84rem;
+    color: var(--vc-text-muted);
+    overflow-wrap: anywhere;
+}

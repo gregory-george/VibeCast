@@ -9,6 +9,10 @@ internal sealed record DownloadProgressSnapshot(
     long? TotalBytes,
     string? ErrorMessage)
 {
+    /// <summary>Whole percent downloaded, or null when the server didn't declare a size.</summary>
+    public int? PercentComplete =>
+        TotalBytes is { } total && total > 0 ? (int)Math.Min(100, BytesDownloaded * 100 / total) : null;
+
     public string FormatProgress()
     {
         if (Status != DownloadStatus.Downloading)
@@ -17,10 +21,9 @@ internal sealed record DownloadProgressSnapshot(
         }
 
         var downloadedMb = BytesDownloaded / 1024.0 / 1024.0;
-        if (TotalBytes is { } total && total > 0)
+        if (PercentComplete is { } percent)
         {
-            var percent = (int)(BytesDownloaded * 100 / total);
-            var totalMb = total / 1024.0 / 1024.0;
+            var totalMb = TotalBytes!.Value / 1024.0 / 1024.0;
             return $"{percent}% ({downloadedMb:F1} / {totalMb:F1} MB)";
         }
 

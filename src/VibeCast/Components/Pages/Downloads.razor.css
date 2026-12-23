@@ -1,0 +1,52 @@
+.download-list {
+    display: grid;
+    gap: 0.6rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.download-card {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.85rem 1rem;
+    border-radius: var(--vc-radius);
+    background: var(--vc-surface-2);
+}
+
+    .download-card button {
+        flex: none;
+        background: var(--vc-surface-3);
+    }
+
+.download-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.download-title {
+    font-weight: 600;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.download-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.9rem;
+    font-size: 0.87rem;
+    color: var(--vc-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+    .download-meta .error {
+        color: var(--vc-danger);
+        overflow-wrap: anywhere;
+    }
+
+.download-card .meter {
+    height: 7px;
+    margin-top: 0.5rem;
+    background: var(--vc-surface-3);
+}

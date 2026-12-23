@@ -41,8 +41,36 @@ internal sealed class PlaybackService : IDisposable
 
     public PlaybackState? Current { get; private set; }
 
+    /// <summary>True while the player is actually playing <see cref="Current"/> (not paused or loading).</summary>
+    public bool IsPlaying { get; private set; }
+
+    /// <summary>Raised when <see cref="IsPlaying"/> flips.</summary>
+    public event Action? PlayingChanged;
+
+    /// <summary>
+    /// Raised when another component asks the player to pause/resume what it has loaded.
+    /// Asking to play the loaded episode again wouldn't: the player only reacts to a
+    /// different one.
+    /// </summary>
+    public event Action? ToggleRequested;
+
+    public void RequestToggle() => ToggleRequested?.Invoke();
+
+    /// <summary>The player reporting its own state.</summary>
+    public void ReportPlaying(bool playing)
+    {
+        if (IsPlaying != playing)
+        {
+            IsPlaying = playing;
+            PlayingChanged?.Invoke();
+        }
+    }
+
     /// <summary>True while a Play click is waiting on a queued/in-flight download.</summary>
     public bool IsAwaitingDownload => pendingPlayEpisodeId is not null;
+
+    /// <summary>True while <paramref name="episodeId"/> is the one a Play click is waiting on.</summary>
+    public bool IsAwaiting(int episodeId) => pendingPlayEpisodeId == episodeId;
 
     /// <summary>
     /// Set when a download a Play click was waiting on failed or was canceled, so the
@@ -108,7 +136,8 @@ internal sealed class PlaybackService : IDisposable
             ExternalTarget: $"https://www.youtube.com/watch?v={episode.YouTubeVideoId}",
             InitialPositionSeconds: episode.PlaybackPositionSeconds,
             IsVideo: true,
-            ArtworkUrl: BuildArtworkUrl(episode.Feed)));
+            ArtworkUrl: BuildArtworkUrl(episode.Feed),
+            AccentColor: episode.Feed.AccentColor));
     }
 
     /// <summary>
@@ -169,6 +198,7 @@ internal sealed class PlaybackService : IDisposable
         pendingPlayEpisodeId = null;
         PendingPlayError = null;
         Current = null;
+        ReportPlaying(false);
         Changed?.Invoke();
     }
 
@@ -192,7 +222,8 @@ internal sealed class PlaybackService : IDisposable
             ExternalTarget: filePath,
             InitialPositionSeconds: episode.PlaybackPositionSeconds,
             IsVideo: episode.EnclosureMediaType is { } mediaType && mediaType.StartsWith("video/", StringComparison.OrdinalIgnoreCase),
-            ArtworkUrl: BuildArtworkUrl(episode.Feed));
+            ArtworkUrl: BuildArtworkUrl(episode.Feed),
+            AccentColor: episode.Feed.AccentColor);
     }
 
     private static string? BuildArtworkUrl(Feed feed) =>

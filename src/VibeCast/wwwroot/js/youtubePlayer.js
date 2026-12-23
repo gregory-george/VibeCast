@@ -72,8 +72,14 @@ export function pause() {
     }
 }
 
+// The player object exists before its API methods do (they arrive with onReady), and the
+// position bar polls from the start.
 export function getCurrentTime() {
-    return player ? player.getCurrentTime() : 0;
+    return player?.getCurrentTime?.() ?? 0;
+}
+
+export function isPlaying() {
+    return player?.getPlayerState?.() === 1;
 }
 
 export function setPlaybackRate(rate) {
@@ -87,7 +93,7 @@ export function getAvailablePlaybackRates() {
 }
 
 export function getDuration() {
-    return player ? player.getDuration() : 0;
+    return player?.getDuration?.() ?? 0;
 }
 
 export function seekTo(seconds) {

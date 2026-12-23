@@ -1,0 +1,292 @@
+@inject IDbContextFactory<AppDbContext> DbContextFactory
+@inject LibrarySelection Selection
+@inject EventLogNotifier EventLogNotifier
+@inject FeedRefreshNotifier RefreshNotifier
+@inject DownloadProgressTracker ProgressTracker
+@inject NavigationManager Navigation
+@inject AppConfig Config
+@inject IJSRuntime JS
+@inject ILogger<Sidebar> Logger
+@using Microsoft.EntityFrameworkCore
+@using VibeCast.AppHost
+@using VibeCast.Data
+@using VibeCast.Downloads
+@using VibeCast.EventLog
+@implements IAsyncDisposable
+
+@* Shared by every page (MainLayout) and kept alive across navigation. The feed list drives
+   the library through LibrarySelection. *@
+<nav class="sidebar" aria-label="Main">
+    <a class="brand" href="/" title="VibeCast">
+        <img src="@Assets["images/vibecast-128.png"]" alt="" width="38" height="38" />
+        <span class="label">VibeCast</span>
+    </a>
+
+    <ul class="nav-links">
+        @NavItem("/", "Library", IconName.Library)
+        @NavItem("/feeds", "Feeds", IconName.Feeds)
+        @NavItem("/downloads", "Downloads", IconName.Download, activeDownloads > 0 ? $"{activeDownloads} active" : null)
+        @NavItem("/events", "Event Log", IconName.Log)
+        @NavItem("/settings", "Settings", IconName.Settings)
+    </ul>
+
+    <div class="feeds-heading">
+        <h2 class="label">Your feeds</h2>
+        <label class="label" title="Hide feeds with no unplayed episodes">
+            Hide empty
+            <input type="checkbox" class="toggle" checked="@Config.HideEmptyFeeds" @onchange="ToggleHideEmptyFeeds" />
+        </label>
+    </div>
+
+    <ul class="feed-links">
+        <li>
+            <button class="@FeedClass(null)" title="All feeds" aria-pressed="@AriaPressed(null)" @onclick="() => SelectFeed(null, null)">
+                <span class="all-icon"><Icon Name="IconName.Library" Size="18" /></span>
+                <span class="feed-text label">
+                    <span class="feed-title">All feeds</span>
+                    <span class="feed-time" title="Total time of new episodes">@FormatTotalTime(feeds?.Sum(f => f.UnplayedSeconds) ?? 0)</span>
+                </span>
+                <span class="count">@(feeds?.Sum(f => f.ActiveCount) ?? 0)</span>
+            </button>
+        </li>
+        @foreach (var feed in feeds?.Where(f => !Config.HideEmptyFeeds || f.ActiveCount > 0) ?? [])
+        {
+            <li @key="feed.Id">
+                <button class="@FeedClass(feed.Id)" title="@feed.Title" aria-pressed="@AriaPressed(feed.Id)" @onclick="() => SelectFeed(feed.Id, feed.Title)">
+                    <FeedCover Title="@feed.Title" Src="@FeedCover.UrlFor(feed.Id, feed.HasArtwork)" Accent="@feed.AccentColor" Size="34" />
+                    <span class="feed-text label">
+                        <span class="feed-title">@feed.Title</span>
+                        <span class="feed-time" title="Total time of new episodes">@FormatTotalTime(feed.UnplayedSeconds)</span>
+                    </span>
+                    <span class="count">@feed.ActiveCount</span>
+                </button>
+            </li>
+        }
+    </ul>
+</nav>
+
+@code {
+    // Refreshes and bulk actions report in bursts; coalesce one into a single re-query, but
+    // keep it short enough that the counts follow a click.
+    private static readonly TimeSpan ReloadDelay = TimeSpan.FromMilliseconds(250);
+
+    private readonly CancellationTokenSource cts = new();
+    private readonly HashSet<string> sampledCovers = [];
+    private List<FeedSummary>? feeds;
+    private CancellationTokenSource? reloadDebounce;
+    private IJSObjectReference? accentModule;
+    private bool samplingAccents;
+    private int activeDownloads;
+
+    private bool IsOnLibrary => Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Length == 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // The event log is written in the same save as every change that moves a count
+        // (played, archived, new episodes, feeds added/deleted), so it doubles as the signal.
+        EventLogNotifier.Recorded += OnLibraryChanged;
+        RefreshNotifier.EpisodesAdded += OnFeedChanged;
+        RefreshNotifier.ArtworkChanged += OnFeedChanged;
+        ProgressTracker.Changed += OnDownloadsChanged;
+        Navigation.LocationChanged += OnLocationChanged;
+        activeDownloads = CountActiveDownloads();
+        await LoadFeedsAsync();
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => SampleNewCoversAsync();
+
+    private RenderFragment NavItem(string href, string label, IconName icon, string? note = null)
+    {
+        var isCurrent = href == "/" ? IsOnLibrary : new Uri(Navigation.Uri).AbsolutePath == href;
+        return @<li>
+            <a href="@href" class="@(isCurrent ? "current" : null)" aria-current="@(isCurrent ? "page" : null)" title="@label">
+                <Icon Name="icon" />
+                <span class="label">@label</span>
+                @if (note is not null)
+                {
+                    <span class="note label">@note</span>
+                }
+            </a>
+        </li>;
+    }
+
+    private bool IsSelected(int? feedId) => IsOnLibrary && Selection.FeedId == feedId;
+
+    private string? FeedClass(int? feedId) => IsSelected(feedId) ? "selected" : null;
+
+    private string AriaPressed(int? feedId) => IsSelected(feedId) ? "true" : "false";
+
+    private void SelectFeed(int? feedId, string? title)
+    {
+        Selection.Select(feedId, title);
+        if (!IsOnLibrary)
+        {
+            Navigation.NavigateTo("/");
+        }
+    }
+
+    private void ToggleHideEmptyFeeds(ChangeEventArgs e)
+    {
+        Config.HideEmptyFeeds = e.Value is true;
+        Config.Save();
+        DropStaleSelection();
+    }
+
+    private async Task LoadFeedsAsync()
+    {
+        await using var db = await DbContextFactory.CreateDbContextAsync(cts.Token);
+        feeds = await db.Feeds
+            .OrderBy(f => f.Title)
+            .Select(f => new FeedSummary(
+                f.Id,
+                f.Title ?? f.OriginalUrl,
+                f.Episodes.Count(e => !e.IsArchived),
+                f.Episodes.Where(e => !e.IsArchived).Sum(e => e.DurationSeconds) ?? 0,
+                f.ArtworkFileName != null,
+                f.ArtworkDownloadedUrl,
+                f.AccentColor))
+            .ToListAsync(cts.Token);
+
+        DropStaleSelection();
+    }
+
+    // Falls back to "All feeds" when the selected feed was deleted, or just ran out of
+    // episodes while empty feeds are hidden.
+    private void DropStaleSelection()
+    {
+        if (Selection.FeedId is { } feedId && feeds is not null
+            && (feeds.Find(f => f.Id == feedId) is not { } selected || (Config.HideEmptyFeeds && selected.ActiveCount == 0)))
+        {
+            Selection.Select(null, null);
+        }
+    }
+
+    private void OnFeedChanged(int feedId) => OnLibraryChanged();
+
+    private void OnLibraryChanged() => InvokeAsync(async () =>
+    {
+        try
+        {
+            reloadDebounce?.Cancel();
+            reloadDebounce?.Dispose();
+            var debounce = reloadDebounce = CancellationTokenSource.CreateLinkedTokenSource(cts.Token);
+            await Task.Delay(ReloadDelay, debounce.Token);
+
+            await LoadFeedsAsync();
+            StateHasChanged();
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+        {
+            // Superseded by a newer change, or the tab went away.
+        }
+    });
+
+    private int CountActiveDownloads() =>
+        ProgressTracker.GetAll().Count(s => s.Status is DownloadStatus.Queued or DownloadStatus.Downloading);
+
+    // Raised for every progress tick; only the count matters here.
+    private void OnDownloadsChanged() => InvokeAsync(() =>
+    {
+        var count = CountActiveDownloads();
+        if (count != activeDownloads)
+        {
+            activeDownloads = count;
+            StateHasChanged();
+        }
+    });
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => InvokeAsync(StateHasChanged);
+
+    /// <summary>
+    /// Has the browser sample an accent from each cover that doesn't have one yet: once per
+    /// downloaded artwork, stored on the feed. A cover that can't be read is left for the
+    /// next page load rather than retried on every render.
+    /// </summary>
+    private async Task SampleNewCoversAsync()
+    {
+        if (samplingAccents || feeds is null)
+        {
+            return;
+        }
+
+        samplingAccents = true;
+        try
+        {
+            var stored = false;
+            foreach (var feed in feeds.Where(f => f.HasArtwork && f.AccentColor is null).ToList())
+            {
+                if (!sampledCovers.Add($"{feed.Id} {feed.ArtworkSource}"))
+                {
+                    continue;
+                }
+
+                accentModule ??= await JS.InvokeAsync<IJSObjectReference>("import", cts.Token, "./js/coverAccent.js");
+                var sampled = await accentModule.InvokeAsync<string?>("sample", cts.Token, FeedCover.UrlFor(feed.Id, true));
+                if (sampled is null)
+                {
+                    continue;
+                }
+
+                var accent = AccentColor.Normalize(sampled) ?? AccentColor.Default;
+                await using var db = await DbContextFactory.CreateDbContextAsync(cts.Token);
+                // Matching on the source keeps a color sampled from artwork that was replaced
+                // meanwhile off the new cover.
+                stored |= await db.Feeds
+                    .Where(f => f.Id == feed.Id && f.ArtworkDownloadedUrl == feed.ArtworkSource)
+                    .ExecuteUpdateAsync(set => set.SetProperty(f => f.AccentColor, accent), cts.Token) > 0;
+            }
+
+            if (stored)
+            {
+                await LoadFeedsAsync();
+                StateHasChanged();
+                Selection.NotifyAccentsUpdated();
+            }
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException or JSDisconnectedException)
+        {
+            // The tab went away mid-way; the next one picks up what's left.
+        }
+        catch (Exception ex)
+        {
+            // Purely cosmetic: feeds keep the default accent.
+            Logger.LogWarning(ex, "Could not sample cover accent colors");
+        }
+        finally
+        {
+            samplingAccents = false;
+        }
+    }
+
+    // Always "xh xm" so it aligns column-wise.
+    private static string FormatTotalTime(long seconds)
+    {
+        var totalMinutes = (long)Math.Round(seconds / 60.0, MidpointRounding.AwayFromZero);
+        return $"{totalMinutes / 60}h {totalMinutes % 60}m";
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        EventLogNotifier.Recorded -= OnLibraryChanged;
+        RefreshNotifier.EpisodesAdded -= OnFeedChanged;
+        RefreshNotifier.ArtworkChanged -= OnFeedChanged;
+        ProgressTracker.Changed -= OnDownloadsChanged;
+        Navigation.LocationChanged -= OnLocationChanged;
+        cts.Cancel();
+        reloadDebounce?.Dispose();
+        cts.Dispose();
+
+        if (accentModule is not null)
+        {
+            try
+            {
+                await accentModule.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
+    }
+
+    private sealed record FeedSummary(int Id, string Title, int ActiveCount, long UnplayedSeconds, bool HasArtwork, string? ArtworkSource, string? AccentColor);
+}

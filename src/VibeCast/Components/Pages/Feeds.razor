@@ -3,6 +3,8 @@
 @inject FeedSubscriptionService SubscriptionService
 @inject FeedRefreshService RefreshService
 @inject IDbContextFactory<AppDbContext> DbContextFactory
+@inject FeedRefreshNotifier RefreshNotifier
+@inject LibrarySelection Selection
 @inject AppConfig Config
 @using Microsoft.EntityFrameworkCore
 @using VibeCast.AppHost
@@ -13,128 +15,144 @@
 <PageTitle>Feeds - VibeCast</PageTitle>
 
 <div class="page">
+    <h1>Feeds</h1>
 
-<h1>Feeds</h1>
+    <form class="add-feed" @onsubmit="AddFeedAsync">
+        <input type="text" @bind="newFeedUrl" @bind:event="oninput" placeholder="Podcast RSS or YouTube channel URL" aria-label="Feed URL" />
+        <button type="submit" class="primary" disabled="@isAdding"><Icon Name="IconName.Plus" Size="18" />@(isAdding ? "Adding..." : "Add")</button>
+    </form>
 
-<p><a href="/">&larr; Back to library</a></p>
-
-<p>
-    <input @bind="newFeedUrl" @bind:event="oninput" placeholder="Podcast RSS or YouTube channel URL" style="width: 28rem;" />
-    <button class="primary" @onclick="AddFeedAsync" disabled="@isAdding">Add</button>
-</p>
-
-@if (!string.IsNullOrEmpty(statusMessage))
-{
-    <p>@statusMessage</p>
-}
-
-<p>
-    <button @onclick="RefreshAllAsync" disabled="@isRefreshing">Refresh all</button>
-    @if (isRefreshing)
+    @if (!string.IsNullOrEmpty(statusMessage))
     {
-        <span> refreshing...</span>
+        <p class="feed-message" role="status">@statusMessage</p>
     }
-    &mdash; <a href="/settings">Settings</a>
-</p>
 
-@if (feeds is null)
-{
-    <p>Loading...</p>
-}
-else if (feeds.Count == 0)
-{
-    <p>No feeds yet.</p>
-}
-else
-{
-    <table>
-        <thead>
-            <tr>
-                <th></th>
+    @if (feeds is null)
+    {
+        <div role="status" aria-label="Loading feeds">
+            @for (var i = 0; i < 5; i++)
+            {
+                <div class="skeleton-row">
+                    <span class="skeleton"></span>
+                    <span><span class="skeleton skeleton-line"></span><span class="skeleton skeleton-line"></span></span>
+                </div>
+            }
+        </div>
+    }
+    else if (feeds.Count == 0)
+    {
+        <div class="empty-state">
+            <strong>No feeds yet</strong>
+            <span>Paste a podcast's RSS address or a YouTube channel link above, or <a href="/settings#opml">import an OPML file</a>.</span>
+        </div>
+    }
+    else
+    {
+        <div class="feed-toolbar">
+            <span class="feed-total">@(feeds.Count == 1 ? "1 feed" : $"{feeds.Count} feeds")</span>
+            <label for="feed-sort">Sort by</label>
+            <select id="feed-sort" value="@ActiveColumn.Key" @onchange="OnSortChangedAsync">
                 @foreach (var column in SortColumns)
                 {
-                    <th class="sortable" aria-sort="@(ActiveColumn.Key == column.Key ? (Config.FeedSortDescending ? "descending" : "ascending") : "none")">
-                        <button @onclick="() => SortByAsync(column)" title="Sort by @column.Label">
-                            @column.Label
-                            <span class="sort-arrow">@(ActiveColumn.Key == column.Key && Config.FeedSortDescending ? "↓" : "↑")</span>
-                        </button>
-                    </th>
+                    <option value="@column.Key">@column.Label</option>
                 }
-                <th></th>
-            </tr>
-        </thead>
-        <tbody>
+            </select>
+            <button class="icon-button" @onclick="ReverseSortAsync"
+                    title="@(Config.FeedSortDescending ? "Descending" : "Ascending"), click to reverse"
+                    aria-label="@(Config.FeedSortDescending ? "Sorted descending, reverse" : "Sorted ascending, reverse")">
+                <Icon Name="@(Config.FeedSortDescending ? IconName.SortDown : IconName.SortUp)" Size="18" />
+            </button>
+            <button @onclick="RefreshAllAsync" disabled="@isRefreshing"><Icon Name="IconName.Refresh" Size="18" />@(isRefreshing ? "Refreshing..." : "Refresh all")</button>
+        </div>
+
+        <ul class="feed-list">
             @foreach (var feed in feeds)
             {
-                <tr class="@(feed.IsPaused ? "paused" : null)">
-                    <td>
-                        @if (feed.HasArtwork)
-                        {
-                            <img src="/media/feeds/@(feed.Id)/artwork" alt="" style="width: 2rem; height: 2rem; border-radius: 4px; object-fit: cover; vertical-align: middle;" />
-                        }
-                    </td>
-                    <td>
-                        @feed.Title
-                        @if (feed.IsPaused)
-                        {
-                            <span class="paused-badge">paused</span>
-                        }
-                    </td>
-                    <td>@feed.Type</td>
-                    <td>@feed.Slug</td>
-                    <td>@feed.EpisodeCount</td>
-                    <td title="@(feed.LatestEpisodeUtc is null ? null : DateTime.SpecifyKind(feed.LatestEpisodeUtc.Value, DateTimeKind.Utc).ToLocalTime().ToString("g"))">
-                        @FormatAge(feed.LatestEpisodeUtc)
-                    </td>
-                    <td>
-                        @(feed.LastRefreshedUtc?.ToLocalTime().ToString("g") ?? "never")
+                <li @key="feed.Id" class="@(feed.IsPaused ? "feed-card paused" : "feed-card")">
+                    <FeedCover Title="@feed.Title" Src="@FeedCover.UrlFor(feed.Id, feed.HasArtwork)" Accent="@feed.AccentColor" Size="60" />
+                    <div class="feed-text">
+                        <div class="feed-name">
+                            <span class="feed-title">@feed.Title</span>
+                            @if (feed.IsPaused)
+                            {
+                                <span class="paused-badge">Paused</span>
+                            }
+                        </div>
+                        <div class="feed-meta">
+                            <span>@(feed.Type == FeedType.Rss ? "Podcast" : "YouTube")</span>
+                            <span>@(feed.EpisodeCount == 1 ? "1 episode" : $"{feed.EpisodeCount} episodes")</span>
+                            <span title="@(feed.LatestEpisodeUtc is null ? null : DateTime.SpecifyKind(feed.LatestEpisodeUtc.Value, DateTimeKind.Utc).ToLocalTime().ToString("g"))">Latest @FormatAge(feed.LatestEpisodeUtc)</span>
+                            <span title="@feed.LastRefreshedUtc?.ToLocalTime().ToString("g")">Refreshed @FormatAge(feed.LastRefreshedUtc)</span>
+                            @if (feed.Type == FeedType.Rss && !feed.AutoDownloadEnabled)
+                            {
+                                <span>Auto-download off</span>
+                            }
+                            @if (feed.Type == FeedType.Rss && feed.KeepLastCount is { } keepLast)
+                            {
+                                <span>@(keepLast == 0 ? "Keeps every download" : $"Keeps last {keepLast}")</span>
+                            }
+                        </div>
                         @if (feed.LastRefreshError is not null)
                         {
-                            <span style="color: var(--vc-danger);" title="@feed.LastRefreshError">&#9888; failed</span>
+                            <div class="feed-error"><Icon Name="IconName.Alert" Size="16" /><span>Last refresh failed. @feed.LastRefreshError</span></div>
                         }
-                    </td>
-                    <td>
-                        @if (feed.Type == FeedType.Rss)
-                        {
-                            <input type="checkbox" checked="@feed.AutoDownloadEnabled" @onchange="e => ToggleAutoDownloadAsync(feed.Id, e)" />
-                        }
-                    </td>
-                    <td>
-                        @if (feed.Type == FeedType.Rss)
-                        {
-                            <input type="number" min="0" style="width: 5rem;"
-                                   value="@(feed.KeepLastCount?.ToString() ?? "")"
-                                   placeholder="@Config.DefaultKeepLastCount"
-                                   @onchange="e => UpdateKeepLastCountAsync(feed.Id, e)" />
-                        }
-                    </td>
-                    <td>
-                        @if (pendingDeleteId == feed.Id)
-                        {
+                    </div>
+
+                    @if (pendingDeleteId == feed.Id)
+                    {
+                        <div class="feed-confirm">
                             <span>Delete this feed and all its data?</span>
                             <button class="danger" @onclick="() => ConfirmDeleteAsync(feed.Id)" disabled="@isDeleting">Yes, delete</button>
                             <button @onclick="CancelDelete" disabled="@isDeleting">Cancel</button>
-                        }
-                        else
-                        {
-                            @if (!feed.IsPaused)
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="menu-anchor" @onkeydown="OnMenuKeyDown">
+                            <button class="icon-button" title="Feed options" aria-label="Options for @feed.Title"
+                                    aria-haspopup="true" aria-expanded="@(openMenuId == feed.Id ? "true" : "false")"
+                                    @onclick="() => ToggleMenu(feed.Id)">
+                                <Icon Name="IconName.More" />
+                            </button>
+                            @if (openMenuId == feed.Id)
                             {
-                                <button @onclick="() => RefreshOneAsync(feed.Id)">Refresh</button>
+                                <div class="menu-backdrop" @onclick="CloseMenu"></div>
+                                <div class="menu-panel">
+                                    @if (!feed.IsPaused)
+                                    {
+                                        <button class="menu-item" disabled="@(refreshingId == feed.Id)" @onclick="() => RefreshOneAsync(feed.Id)"><Icon Name="IconName.Refresh" Size="18" />Refresh now</button>
+                                    }
+                                    <button class="menu-item" @onclick="() => TogglePauseAsync(feed.Id)">
+                                        <Icon Name="@(feed.IsPaused ? IconName.Play : IconName.Pause)" Size="18" />@(feed.IsPaused ? "Resume" : "Pause")
+                                    </button>
+                                    @if (feed.Type == FeedType.Rss)
+                                    {
+                                        <hr />
+                                        <label class="menu-field">
+                                            Auto-download
+                                            <input type="checkbox" class="toggle" checked="@feed.AutoDownloadEnabled" @onchange="e => ToggleAutoDownloadAsync(feed.Id, e)" />
+                                        </label>
+                                        <label class="menu-field" title="Downloaded files kept for this feed. Blank follows the global setting; 0 keeps them all.">
+                                            Keep last
+                                            <input type="number" min="0" value="@(feed.KeepLastCount?.ToString() ?? "")" placeholder="@Config.DefaultKeepLastCount"
+                                                   @onchange="e => UpdateKeepLastCountAsync(feed.Id, e)" />
+                                        </label>
+                                    }
+                                    <hr />
+                                    <button class="menu-item danger" @onclick="() => RequestDelete(feed.Id)"><Icon Name="IconName.Trash" Size="18" />Delete feed</button>
+                                    <div class="menu-note">Folder: downloads/@feed.Slug</div>
+                                </div>
                             }
-                            <button @onclick="() => TogglePauseAsync(feed.Id)">@(feed.IsPaused ? "Resume" : "Pause")</button>
-                            <button class="danger" @onclick="() => RequestDelete(feed.Id)">Delete</button>
-                        }
-                    </td>
-                </tr>
+                        </div>
+                    }
+                </li>
             }
-        </tbody>
-    </table>
-}
-
+        </ul>
+    }
 </div>
 
 @code {
-    // Order here is the column order in the table header, and each Key is what lands in
+    // Order here is the order in the Sort by list, and each Key is what lands in
     // config.json as AppConfig.FeedSortColumn -- renaming one resets that saved preference
     // to the first entry (title).
     private static readonly SortColumn[] SortColumns =
@@ -155,24 +173,59 @@ else
     private bool isRefreshing;
     private bool isDeleting;
     private int? pendingDeleteId;
+    private int? openMenuId;
+    private int? refreshingId;
     private string? statusMessage;
     private CancellationTokenSource cts = new();
 
     /// <summary>The saved sort column, falling back to title if config.json holds an unknown key.</summary>
     private SortColumn ActiveColumn => Array.Find(SortColumns, c => c.Key == Config.FeedSortColumn) ?? SortColumns[0];
 
-    protected override async Task OnInitializedAsync() => await LoadFeedsAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        RefreshNotifier.ArtworkChanged += OnArtworkChanged;
+        Selection.AccentsUpdated += OnAccentsUpdated;
+        await LoadFeedsAsync();
+    }
+
+    private void OnArtworkChanged(int feedId) => OnAccentsUpdated();
+
+    // A cover arrived, or the sidebar just worked out one's accent color.
+    private void OnAccentsUpdated() => InvokeAsync(async () =>
+    {
+        try
+        {
+            await LoadFeedsAsync();
+            StateHasChanged();
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+        {
+            // The page went away.
+        }
+    });
+
+    private void ToggleMenu(int feedId) => openMenuId = openMenuId == feedId ? null : feedId;
+
+    private void CloseMenu() => openMenuId = null;
+
+    private void OnMenuKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            CloseMenu();
+        }
+    }
 
     private async Task LoadFeedsAsync()
     {
         await using var db = await DbContextFactory.CreateDbContextAsync(cts.Token);
         var rows = await db.Feeds
-            .Select(f => new FeedRow(f.Id, f.Title ?? f.OriginalUrl, f.Type, f.Slug, f.Episodes.Count, f.Episodes.Max(e => (DateTime?)e.PublishedAtUtc), f.LastRefreshedUtc, f.AutoDownloadEnabled, f.KeepLastCount, f.LastRefreshError, f.ArtworkFileName != null, f.IsPaused))
+            .Select(f => new FeedRow(f.Id, f.Title ?? f.OriginalUrl, f.Type, f.Slug, f.Episodes.Count, f.Episodes.Max(e => (DateTime?)e.PublishedAtUtc), f.LastRefreshedUtc, f.AutoDownloadEnabled, f.KeepLastCount, f.LastRefreshError, f.ArtworkFileName != null, f.AccentColor, f.IsPaused))
             .ToListAsync(cts.Token);
 
         // Ordering happens here rather than in SQL: the feed list is small, and several
-        // sortable columns (latest release, keep-last) are aggregates or nullable values
-        // the provider would order differently than the rendered text. Title breaks ties
+        // sort keys (latest release, keep-last) are aggregates or nullable values the
+        // provider would order differently than the rendered text. Title breaks ties
         // so equal values (e.g. two never-refreshed feeds) keep a stable order.
         var sorted = Config.FeedSortDescending
             ? rows.OrderByDescending(ActiveColumn.Selector).ThenBy(r => r.Title)
@@ -181,16 +234,26 @@ else
         feeds = sorted.ToList();
     }
 
-    private async Task SortByAsync(SortColumn column)
+    private Task OnSortChangedAsync(ChangeEventArgs e)
     {
-        // Same column flips direction; a new column starts in the direction that reads
-        // most naturally for it (A-Z for text, newest/largest first for dates and counts).
-        Config.FeedSortDescending = Config.FeedSortColumn == column.Key
-            ? !Config.FeedSortDescending
-            : column.DescendingFirst;
+        // A new column starts in the direction that reads most naturally for it (A-Z for
+        // text, newest/largest first for dates and counts); the button beside it flips it.
+        var column = Array.Find(SortColumns, c => c.Key == e.Value as string) ?? SortColumns[0];
         Config.FeedSortColumn = column.Key;
+        Config.FeedSortDescending = column.DescendingFirst;
+        return SaveSortAsync();
+    }
+
+    private Task ReverseSortAsync()
+    {
+        Config.FeedSortDescending = !Config.FeedSortDescending;
+        return SaveSortAsync();
+    }
+
+    private Task SaveSortAsync()
+    {
         Config.Save();
-        await LoadFeedsAsync();
+        return LoadFeedsAsync();
     }
 
     /// <summary>
@@ -199,6 +262,7 @@ else
     /// </summary>
     private async Task TogglePauseAsync(int feedId)
     {
+        CloseMenu();
         await using var db = await DbContextFactory.CreateDbContextAsync(cts.Token);
         var feed = await db.Feeds.FindAsync([feedId], cts.Token);
         if (feed is null)
@@ -238,8 +302,8 @@ else
             return;
         }
 
-        var text = e.Value as string;
-        feed.KeepLastCount = string.IsNullOrWhiteSpace(text) ? null : int.Parse(text);
+        // Blank (or anything that isn't a count) goes back to the global default.
+        feed.KeepLastCount = int.TryParse(e.Value as string, out var count) && count >= 0 ? count : null;
         await db.SaveChangesAsync(cts.Token);
         await LoadFeedsAsync();
     }
@@ -293,13 +357,23 @@ else
 
     private async Task RefreshOneAsync(int feedId)
     {
-        var result = await RefreshService.RefreshFeedAsync(feedId, cts.Token);
-        statusMessage = result.Success ? $"Added {result.AddedCount} new episode(s)." : result.Error;
-        await LoadFeedsAsync();
+        CloseMenu();
+        refreshingId = feedId;
+        try
+        {
+            var result = await RefreshService.RefreshFeedAsync(feedId, cts.Token);
+            statusMessage = result.Success ? $"Added {result.AddedCount} new episode(s)." : result.Error;
+            await LoadFeedsAsync();
+        }
+        finally
+        {
+            refreshingId = null;
+        }
     }
 
     private void RequestDelete(int feedId)
     {
+        CloseMenu();
         pendingDeleteId = feedId;
         statusMessage = null;
     }
@@ -329,19 +403,21 @@ else
 
     public void Dispose()
     {
+        RefreshNotifier.ArtworkChanged -= OnArtworkChanged;
+        Selection.AccentsUpdated -= OnAccentsUpdated;
         cts.Cancel();
         cts.Dispose();
     }
 
     // The Max aggregate bypasses the UTC value converter, so re-stamp Kind here.
-    private static string FormatAge(DateTime? publishedAtUtc)
+    private static string FormatAge(DateTime? utc)
     {
-        if (publishedAtUtc is null)
+        if (utc is null)
         {
             return "never";
         }
 
-        var elapsed = DateTime.UtcNow - DateTime.SpecifyKind(publishedAtUtc.Value, DateTimeKind.Utc);
+        var elapsed = DateTime.UtcNow - DateTime.SpecifyKind(utc.Value, DateTimeKind.Utc);
         if (elapsed < TimeSpan.FromMinutes(1))
         {
             return "just now";
@@ -373,10 +449,10 @@ else
     }
 
     /// <summary>
-    /// A clickable header: <paramref name="Key"/> is persisted, <paramref name="Selector"/>
-    /// pulls the value the column renders (null sorts first ascending / last descending).
+    /// One way to sort: <paramref name="Key"/> is persisted, <paramref name="Selector"/>
+    /// pulls the value to compare (null sorts first ascending / last descending).
     /// </summary>
     private sealed record SortColumn(string Key, string Label, bool DescendingFirst, Func<FeedRow, IComparable?> Selector);
 
-    private sealed record FeedRow(int Id, string Title, FeedType Type, string Slug, int EpisodeCount, DateTime? LatestEpisodeUtc, DateTime? LastRefreshedUtc, bool AutoDownloadEnabled, int? KeepLastCount, string? LastRefreshError, bool HasArtwork, bool IsPaused);
+    private sealed record FeedRow(int Id, string Title, FeedType Type, string Slug, int EpisodeCount, DateTime? LatestEpisodeUtc, DateTime? LastRefreshedUtc, bool AutoDownloadEnabled, int? KeepLastCount, string? LastRefreshError, bool HasArtwork, string? AccentColor, bool IsPaused);
 }

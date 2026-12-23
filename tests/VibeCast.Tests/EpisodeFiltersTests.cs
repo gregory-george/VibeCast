@@ -126,6 +126,26 @@ public class EpisodeFiltersTests
         return await filters.Apply(db.Episodes, search).OrderBy(e => e.Id).Select(e => e.Title).ToListAsync();
     }
 
+    [Fact]
+    public void ApplyPreset_RoundTripsThroughActivePreset()
+    {
+        foreach (var preset in Enum.GetValues<EpisodeFilterPreset>())
+        {
+            // Start from a custom mix: a preset replaces the whole set, it doesn't stack.
+            var filters = new EpisodeFilters { Archived = true, Unplayed = false, Streamed = false };
+            filters.ApplyPreset(preset);
+            Assert.Equal(preset, filters.ActivePreset());
+        }
+    }
+
+    [Fact]
+    public void ActivePreset_IsNullForACustomMix() =>
+        Assert.Null(new EpisodeFilters { Archived = true }.ActivePreset());
+
+    [Fact]
+    public void ActivePreset_DefaultsAreAll() =>
+        Assert.Equal(EpisodeFilterPreset.All, new EpisodeFilters().ActivePreset());
+
     private static async Task<TestDbContextFactory> SeedAsync()
     {
         var factory = new TestDbContextFactory();

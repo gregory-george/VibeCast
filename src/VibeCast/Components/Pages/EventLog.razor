@@ -13,8 +13,6 @@
 
 <h1>Event Log</h1>
 
-<p><a href="/">&larr; Back to library</a></p>
-
 <div class="event-log-controls">
     <label for="event-range">Show</label>
     <select id="event-range" @bind="range" @bind:after="OnRangeChangedAsync">
@@ -31,14 +29,23 @@
 
 @if (entries is null)
 {
-    <p>Loading...</p>
+    <div role="status" aria-label="Loading events">
+        @for (var i = 0; i < 6; i++)
+        {
+            <div class="skeleton-row"><span><span class="skeleton skeleton-line"></span></span></div>
+        }
+    </div>
 }
 else if (entries.Count == 0)
 {
-    <p>@(range == EventLogRange.AllTime ? "Nothing has been logged yet." : "No events in this period.")</p>
+    <div class="empty-state">
+        <strong>@(range == EventLogRange.AllTime ? "Nothing has been logged yet" : "No events in this period")</strong>
+        <span>Downloads, played episodes and feed changes are recorded here.</span>
+    </div>
 }
 else
 {
+    <div class="event-log-scroll">
     <table class="event-log">
         <thead>
             <tr>
@@ -68,6 +75,7 @@ else
             </tbody>
         }
     </table>
+    </div>
 
     @if (hasMore)
     {

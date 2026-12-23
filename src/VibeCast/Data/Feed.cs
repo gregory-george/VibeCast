@@ -37,6 +37,13 @@ internal sealed class Feed
     /// </summary>
     public string? ArtworkDownloadedUrl { get; set; }
 
+    /// <summary>
+    /// "#rrggbb" accent sampled from the cover art and normalized for contrast (see
+    /// <see cref="VibeCast.Feeds.AccentColor"/>). Null until an open page has sampled the
+    /// current <see cref="ArtworkFileName"/>; reset whenever new artwork is downloaded.
+    /// </summary>
+    public string? AccentColor { get; set; }
+
     /// <summary>YouTube only: swaps the feed URL to the UULF long-form playlist (excludes Shorts).</summary>
     public bool ExcludeShorts { get; set; }
 

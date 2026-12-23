@@ -16,6 +16,7 @@ namespace VibeCast.Feeds;
 internal sealed class FeedArtworkService(
     HttpClient httpClient,
     IDbContextFactory<AppDbContext> dbContextFactory,
+    FeedRefreshNotifier notifier,
     ILogger<FeedArtworkService> logger)
 {
     private const long MaxArtworkBytes = 5 * 1024 * 1024;
@@ -103,7 +104,10 @@ internal sealed class FeedArtworkService(
 
         feed.ArtworkFileName = fileName;
         feed.ArtworkDownloadedUrl = feed.ArtworkUrl;
+        // Sampled from the previous cover, if any; an open page samples the new one.
+        feed.AccentColor = null;
         await db.SaveChangesAsync(ct);
+        notifier.NotifyArtworkChanged(feed.Id);
     }
 
     private static async Task<bool> TryStreamToFileAsync(Stream contentStream, byte[]? prefix, string partialPath, CancellationToken ct)

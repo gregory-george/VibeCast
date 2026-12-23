@@ -7,158 +7,139 @@
 @inject DownloadProgressTracker ProgressTracker
 @inject PlaybackService PlaybackService
 @inject FeedRefreshNotifier RefreshNotifier
+@inject LibrarySelection Selection
 @inject AppConfig Config
 @using Microsoft.EntityFrameworkCore
 @using VibeCast.AppHost
 @using VibeCast.Data
 @using VibeCast.Downloads
 @using VibeCast.Episodes
-@using VibeCast.Feeds
 @implements IDisposable
 
 <PageTitle>VibeCast</PageTitle>
 
 <div class="library">
-    <nav class="feed-sidebar">
-        <h1 class="app-brand"><img src="images/vibecast.png" alt="" class="app-logo" />VibeCast</h1>
-        <ul>
-            <li>
-                <button class="@(selectedFeedId is null ? "selected" : null)" @onclick="() => SelectFeedAsync(null)">
-                    <span class="feed-name">All feeds</span>
-                    <span class="feed-metrics">
-                        <span class="feed-time" title="Total time of new episodes">@FormatTotalTime(feeds?.Sum(f => f.UnplayedSeconds) ?? 0)</span>
-                        <span class="count">@(feeds?.Sum(f => f.ActiveCount) ?? 0)</span>
-                    </span>
-                </button>
-            </li>
-            <li class="feed-filter">
-                <label title="Hide feeds with no unplayed episodes">
-                    <input type="checkbox" class="toggle" checked="@Config.HideEmptyFeeds" @onchange="ToggleHideEmptyFeedsAsync" />
-                    Hide empty feeds
-                </label>
-            </li>
-            @if (feeds is not null)
-            {
-                @foreach (var feed in feeds.Where(f => !Config.HideEmptyFeeds || f.ActiveCount > 0))
-                {
-                    <li>
-                        <button class="@(selectedFeedId == feed.Id ? "selected" : null)" @onclick="() => SelectFeedAsync(feed.Id)">
-                            <span class="feed-name" title="@feed.Title">
-                                @if (feed.HasArtwork)
-                                {
-                                    <img class="feed-art" src="/media/feeds/@(feed.Id)/artwork" alt="" />
-                                }
-                                <span class="feed-title-text">@feed.Title</span>
-                            </span>
-                            <span class="feed-metrics">
-                                <span class="feed-time" title="Total time of new episodes">@FormatTotalTime(feed.UnplayedSeconds)</span>
-                                <span class="count">@feed.ActiveCount</span>
-                            </span>
-                        </button>
-                    </li>
-                }
-            }
-        </ul>
-        <p><a href="/feeds">Manage feeds</a></p>
-        <p><a href="/downloads">Downloads</a></p>
-        <p><a href="/events">Event Log</a></p>
-        <p><a href="/settings">Settings</a></p>
-    </nav>
-
-    <section class="episode-list">
+    <section class="episode-list" aria-label="Episodes">
         <div class="episode-list-header">
-            <h2>Episodes</h2>
-            <div class="episode-list-controls">
-                <div class="filter-menu" @onkeydown="OnFilterMenuKeyDown">
-                    <button class="@(Filters.ChangedCount() > 0 ? "filter-button filtered" : "filter-button")"
-                            aria-haspopup="menu" aria-expanded="@(filterMenuOpen ? "true" : "false")"
-                            title="Choose which episodes the list shows"
-                            @onclick="ToggleFilterMenuAsync">
-                        @FilterButtonText
-                    </button>
-                    @if (filterMenuOpen)
-                    {
-                        <div class="filter-backdrop" @onclick="() => filterMenuOpen = false"></div>
-                        <div class="filter-dropdown" role="menu">
-                            <div class="filter-group-label">Status</div>
-                            @FilterItem("Unplayed", "Episodes not yet played/archived", Filters.Unplayed, filterCounts?.Unplayed, v => Filters.Unplayed = v)
-                            @FilterItem("Archived", "Played episodes moved to the archive", Filters.Archived, filterCounts?.Archived, v => Filters.Archived = v)
-                            <div class="filter-group-label">Type</div>
-                            @FilterItem("Shorts", "YouTube Shorts (5 minutes or less)", Filters.Shorts, filterCounts?.Shorts, v => Filters.Shorts = v)
-                            @FilterItem("Longs", "Everything that isn't a Short, podcasts included", Filters.Longs, filterCounts?.Longs, v => Filters.Longs = v)
-                            <div class="filter-group-label">Source</div>
-                            @FilterItem("Downloaded", "Podcast episodes on disk", Filters.Downloaded, filterCounts?.Downloaded, v => Filters.Downloaded = v)
-                            @FilterItem("Not downloaded", "Podcast episodes not on disk (queued, failed, or past the auto-download cutoff)", Filters.NotDownloaded, filterCounts?.NotDownloaded, v => Filters.NotDownloaded = v)
-                            @FilterItem("Streamed", "YouTube videos that have aired", Filters.Streamed, filterCounts?.Streamed, v => Filters.Streamed = v)
-                            @FilterItem("Upcoming", "YouTube premieres that haven't aired yet", Filters.Upcoming, filterCounts?.Upcoming, v => Filters.Upcoming = v)
-                            <div class="filter-group-label">Progress</div>
-                            @FilterItem("In progress only", "Only episodes with a saved resume position", Filters.InProgressOnly, filterCounts?.InProgress, v => Filters.InProgressOnly = v)
-                            <hr />
-                            <button class="filter-reset" role="menuitem" disabled="@(Filters.ChangedCount() == 0)" @onclick="ResetFiltersAsync">
-                                Reset to defaults
-                            </button>
-                        </div>
-                    }
-                </div>
-                <button @onclick="ToggleSortOrderAsync" title="Toggle sort order">
-                    @(Config.EpisodeSortDescending ? "Newest first ↓" : "Oldest first ↑")
-                </button>
-            </div>
+            <h1>@(Selection.FeedTitle ?? "Episodes")</h1>
+            <button class="quiet" @onclick="ToggleSortOrderAsync" title="Toggle sort order">
+                <Icon Name="@(Config.EpisodeSortDescending ? IconName.SortDown : IconName.SortUp)" Size="16" />
+                @(Config.EpisodeSortDescending ? "Newest first" : "Oldest first")
+            </button>
         </div>
+
         <input type="search" class="episode-search" placeholder="Search titles" aria-label="Search episode titles"
                @bind="searchText" @bind:event="oninput" @bind:after="OnSearchChangedAsync" />
 
+        <div class="filter-bar">
+            @PresetChip(EpisodeFilterPreset.All, "All")
+            @PresetChip(EpisodeFilterPreset.InProgress, "In progress")
+            @PresetChip(EpisodeFilterPreset.Downloaded, "Downloaded")
+            @PresetChip(EpisodeFilterPreset.Shorts, "Shorts")
+
+            <div class="menu-anchor" @onkeydown="OnFilterMenuKeyDown">
+                <button class="@(ActivePreset is null ? "chip on" : "chip")"
+                        aria-haspopup="menu" aria-expanded="@(filterMenuOpen ? "true" : "false")"
+                        title="More filters" aria-label="@(ActivePreset is null ? $"More filters, {Filters.ChangedCount()} changed" : "More filters")"
+                        @onclick="ToggleFilterMenuAsync">
+                    <Icon Name="IconName.Filter" Size="16" />
+                    @(ActivePreset is null ? Filters.ChangedCount() : null)
+                </button>
+                @if (filterMenuOpen)
+                {
+                    <div class="menu-backdrop" @onclick="() => filterMenuOpen = false"></div>
+                    <div class="menu-panel" role="menu">
+                        <div class="filter-group-label">Status</div>
+                        @FilterItem("Unplayed", "Episodes not yet played/archived", Filters.Unplayed, filterCounts?.Unplayed, v => Filters.Unplayed = v)
+                        @FilterItem("Archived", "Played episodes moved to the archive", Filters.Archived, filterCounts?.Archived, v => Filters.Archived = v)
+                        <div class="filter-group-label">Type</div>
+                        @FilterItem("Shorts", "YouTube Shorts (5 minutes or less)", Filters.Shorts, filterCounts?.Shorts, v => Filters.Shorts = v)
+                        @FilterItem("Longs", "Everything that isn't a Short, podcasts included", Filters.Longs, filterCounts?.Longs, v => Filters.Longs = v)
+                        <div class="filter-group-label">Source</div>
+                        @FilterItem("Downloaded", "Podcast episodes on disk", Filters.Downloaded, filterCounts?.Downloaded, v => Filters.Downloaded = v)
+                        @FilterItem("Not downloaded", "Podcast episodes not on disk (queued, failed, or past the auto-download cutoff)", Filters.NotDownloaded, filterCounts?.NotDownloaded, v => Filters.NotDownloaded = v)
+                        @FilterItem("Streamed", "YouTube videos that have aired", Filters.Streamed, filterCounts?.Streamed, v => Filters.Streamed = v)
+                        @FilterItem("Upcoming", "YouTube premieres that haven't aired yet", Filters.Upcoming, filterCounts?.Upcoming, v => Filters.Upcoming = v)
+                        <div class="filter-group-label">Progress</div>
+                        @FilterItem("In progress only", "Only episodes with a saved resume position", Filters.InProgressOnly, filterCounts?.InProgress, v => Filters.InProgressOnly = v)
+                        <hr />
+                        <button class="menu-item filter-reset" role="menuitem" disabled="@(Filters.ChangedCount() == 0)" @onclick="ResetFiltersAsync">
+                            Reset to defaults
+                        </button>
+                    </div>
+                }
+            </div>
+        </div>
+
         @if (episodes is null)
         {
-            <p>Loading...</p>
+            <div role="status" aria-label="Loading episodes">
+                @for (var i = 0; i < 6; i++)
+                {
+                    <div class="skeleton-row">
+                        <span class="skeleton"></span>
+                        <span><span class="skeleton skeleton-line"></span><span class="skeleton skeleton-line"></span></span>
+                    </div>
+                }
+            </div>
         }
         else if (episodes.Count == 0)
         {
-            <p>@(IsListNarrowed ? "No episodes match the current filters." : "No episodes yet.")</p>
+            <div class="empty-state">
+                @if (hasNoFeeds)
+                {
+                    <strong>Your library is empty</strong>
+                    <span>Add a podcast or a YouTube channel and its episodes show up here.</span>
+                    <a class="button" href="/feeds"><Icon Name="IconName.Plus" Size="18" />Add a feed</a>
+                }
+                else if (IsListNarrowed)
+                {
+                    <strong>Nothing matches</strong>
+                    <span>No episodes match the current filters or search.</span>
+                    <button @onclick="ShowEverythingAsync">Show all episodes</button>
+                }
+                else
+                {
+                    <strong>All caught up</strong>
+                    <span>New episodes appear here as your feeds refresh.</span>
+                }
+            </div>
         }
         else
         {
-            <ul>
-                @foreach (var episode in episodes)
-                {
-                    <li class="@(selectedEpisodeId == episode.Id ? "selected" : null)" @onclick="() => SelectEpisodeAsync(episode.Id)">
-                        <div class="episode-title">
-                            @episode.Title
-                            @if (episode.IsShort)
-                            {
-                                <span class="shorts-badge" title="YouTube Short">Short</span>
-                            }
-                            @if (episode.ScheduledStartUtc is not null)
-                            {
-                                <span class="upcoming-badge" title="@UpcomingTooltip(episode.ScheduledStartUtc)">Upcoming</span>
-                            }
-                            @if (episode.IsStreaming)
-                            {
-                                <span class="streaming-badge" title="Streams from YouTube">Streaming</span>
-                            }
-                            @if (episode.IsDownloaded)
-                            {
-                                <span class="downloaded-badge" title="Downloaded and ready to play offline">Downloaded</span>
-                            }
-                            @if (episode.ResumeSeconds > 0)
-                            {
-                                <span class="position-badge" title="Resumes from @FormatDuration(episode.ResumeSeconds)">@FormatDuration(episode.ResumeSeconds)</span>
-                            }
-                            @if (episode.IsWatched)
-                            {
-                                <span class="watched-badge" title="Played through to the end">Watched</span>
-                            }
-                            @if (episode.IsArchived)
-                            {
-                                <span class="archived-badge" title="Played and archived">Archived</span>
-                            }
-                        </div>
-                        <div class="episode-meta">
-                            @episode.FeedTitle &middot; @episode.PublishedAtUtc.ToLocalTime().ToString("MMM d, yyyy") &middot; @FormatDurationOrSchedule(episode.DurationSeconds, episode.ScheduledStartUtc) &middot; @FormatFileSize(episode.FileSizeBytes)
-                        </div>
-                    </li>
-                }
-            </ul>
+            @foreach (var group in episodes.GroupBy(e => EpisodeDateGroup.For(e.PublishedAtUtc.ToLocalTime(), DateTime.Today)))
+            {
+                <h2 class="date-heading">@group.Key.Label</h2>
+                <ul>
+                    @foreach (var episode in group)
+                    {
+                        var status = EpisodeStatus.For(episode.Facts, ProgressTracker.Get(episode.Id));
+                        <li @key="episode.Id">
+                            <button class="@RowClass(episode)" aria-pressed="@(selectedEpisodeId == episode.Id ? "true" : "false")"
+                                    style="@AccentColor.ToStyle(episode.AccentColor)" @onclick="() => SelectEpisodeAsync(episode.Id)">
+                                <FeedCover Title="@episode.FeedTitle" Src="@FeedCover.UrlFor(episode.FeedId, episode.HasArtwork)" Accent="@episode.AccentColor" Size="56" />
+                                <span class="episode-text">
+                                    <span class="episode-title">@episode.Title</span>
+                                    <span class="episode-meta">
+                                        <span class="episode-feed">@episode.FeedTitle</span>
+                                        @if (!group.Key.IsSingleDay)
+                                        {
+                                            <span>@FormatDate(episode.PublishedAtUtc)</span>
+                                        }
+                                        <span class="@StatusClass(status.Kind)" title="@StatusTooltip(episode, status.Kind)">
+                                            <Icon Name="StatusIcon(status.Kind)" Size="15" />@status.Text
+                                        </span>
+                                    </span>
+                                    @if (status.Percent is { } percent)
+                                    {
+                                        <span class="meter" style="@MeterStyle(percent)"><span></span></span>
+                                    }
+                                </span>
+                            </button>
+                        </li>
+                    }
+                </ul>
+            }
 
             @if (CanMarkFeedAsPlayed)
             {
@@ -173,6 +154,7 @@
                     {
                         <button title="Mark every episode in this feed as played, cancel its pending downloads, and archive it"
                                 @onclick="() => confirmingMarkAllPlayed = true">
+                            <Icon Name="IconName.Check" Size="18" />
                             Mark all as played
                         </button>
                     }
@@ -181,70 +163,102 @@
         }
     </section>
 
-    <section class="episode-detail">
+    <section class="episode-detail" aria-label="Episode details">
         @if (detail is null)
         {
-            <p>Select an episode.</p>
+            <div class="empty-state">
+                <svg class="pulse-line" viewBox="0 0 240 60" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 30h52l8-10 11 22 12-34 13 46 13-46 13 42 12-32 11 22 8-10h77" />
+                </svg>
+                <strong>Pick an episode</strong>
+                <span>Its show notes and player controls open here.</span>
+            </div>
         }
         else
         {
-            <h2>
-                @detail.Title
-                @if (detail.IsShort)
-                {
-                    <span class="shorts-badge" title="YouTube Short">Short</span>
-                }
-                @if (detail.ScheduledStartUtc is not null)
-                {
-                    <span class="upcoming-badge" title="@UpcomingTooltip(detail.ScheduledStartUtc)">Upcoming</span>
-                }
-            </h2>
-            <p class="episode-meta">
-                @detail.FeedTitle &middot; @detail.PublishedAtUtc.ToLocalTime().ToString("MMM d, yyyy") &middot; @FormatDurationOrSchedule(detail.DurationSeconds, detail.ScheduledStartUtc) &middot; @FormatFileSize(detail.FileSizeBytes)
-            </p>
+            var download = ProgressTracker.Get(detail.Id);
+            var status = EpisodeStatus.For(detail.Facts, download);
+            <article @key="detail.Id" style="@AccentColor.ToStyle(detail.AccentColor)">
+                <header class="hero">
+                    <div class="hero-text">
+                        <div class="hero-feed">@detail.FeedTitle</div>
+                        <h2>@detail.Title</h2>
+                        <div class="hero-facts">
+                            @foreach (var fact in DescribeFacts(detail))
+                            {
+                                <span>@fact</span>
+                            }
+                        </div>
+                        <div class="hero-actions">
+                            <button class="hero-play" @onclick="() => PlayAsync(detail)">
+                                <Icon Name="@(IsPlayingNow(detail.Id) ? IconName.Pause : IconName.Play)" Size="18" />
+                                @PlayLabel(detail, status)
+                            </button>
+                            <button class="hero-secondary" @onclick="() => TogglePlayedAsync(detail)"
+                                    title="@(IsPutAway(detail) ? "Move back to the unplayed list" : detail.IsRss ? "Archive this episode and delete its downloaded file" : "Archive this episode")">
+                                <Icon Name="@(IsPutAway(detail) ? IconName.Unarchive : IconName.Check)" Size="18" />
+                                @(IsPutAway(detail) ? "Unarchive" : "Mark played")
+                            </button>
+                            @if (CanManuallyDownload(detail))
+                            {
+                                <button class="hero-secondary" @onclick="() => DownloadNow(detail)">
+                                    <Icon Name="IconName.Download" Size="18" />
+                                    Download
+                                </button>
+                            }
+                        </div>
+                        @if (GetDownloadStatusText(detail) is { Length: > 0 } downloadText)
+                        {
+                            <div class="hero-status" role="status">@downloadText</div>
+                        }
+                        @if (status is { Kind: EpisodeStatusKind.Downloading, Percent: { } downloaded })
+                        {
+                            <span class="meter hero-meter" style="@MeterStyle(downloaded)"><span></span></span>
+                        }
+                    </div>
+                    <FeedCover Title="@detail.FeedTitle" Src="@FeedCover.UrlFor(detail.FeedId, detail.HasArtwork)" Accent="@detail.AccentColor" Size="190" />
+                </header>
 
-            <p>
-                <label>
-                    <input type="checkbox" checked="@detail.IsPlayed" @onchange="() => TogglePlayedAsync(detail)" />
-                    Played
-                </label>
-                @if (detail.IsArchived)
+                <section class="detail-section">
+                    <h3>Show notes</h3>
+                    <div class="show-notes">
+                        @if (string.IsNullOrWhiteSpace(detail.DescriptionHtml))
+                        {
+                            <p class="no-notes">This episode came without any.</p>
+                        }
+                        else
+                        {
+                            @((MarkupString)ShowNotesSanitizer.Sanitize(detail.DescriptionHtml))
+                        }
+                    </div>
+                </section>
+
+                @if (moreFromFeed.Count > 0)
                 {
-                    <button @onclick="() => UnarchiveAsync(detail.Id)">Unarchive</button>
+                    <section class="detail-section">
+                        <h3>More from @detail.FeedTitle</h3>
+                        <div class="more-grid">
+                            @foreach (var other in moreFromFeed)
+                            {
+                                <button @key="other.Id" class="more-card" @onclick="() => SelectEpisodeAsync(other.Id)">
+                                    <span class="more-title">@other.Title</span>
+                                    <span class="more-meta">@FormatDate(other.PublishedAtUtc)@(other.DurationSeconds is { } seconds ? $", {EpisodeStatus.FormatDuration(seconds)}" : null)</span>
+                                </button>
+                            }
+                        </div>
+                    </section>
                 }
-            </p>
-
-            @if (detail.IsRss)
-            {
-                <p>
-                    @GetDownloadStatusText(detail)
-                    @if (CanManuallyDownload(detail))
-                    {
-                        <button @onclick="() => DownloadNow(detail)">Download</button>
-                    }
-                    <button class="primary" @onclick="() => PlayRssAsync(detail.Id)">Play</button>
-                </p>
-            }
-            else
-            {
-                <p>
-                    <button class="primary" @onclick="() => PlayYouTubeAsync(detail.Id)">Play</button>
-                </p>
-            }
-
-            <div class="show-notes">
-                @((MarkupString)ShowNotesSanitizer.Sanitize(detail.DescriptionHtml))
-            </div>
+            </article>
         }
     </section>
 </div>
 
 @code {
-    private List<FeedSummary>? feeds;
     private List<EpisodeListItem>? episodes;
     private EpisodeDetail? detail;
-    private int? selectedFeedId;
+    private List<MoreEpisode> moreFromFeed = [];
     private int? selectedEpisodeId;
+    private bool hasNoFeeds;
     private bool filterMenuOpen;
     private EpisodeFilterCounts? filterCounts;
     private string searchText = string.Empty;
@@ -260,9 +274,9 @@
 
     private EpisodeFilters Filters => Config.EpisodeFilters;
 
-    // The count flags a list that's hiding something, so it isn't mistaken for empty.
-    private string FilterButtonText =>
-        Filters.ChangedCount() is > 0 and var changed ? $"Filters ({changed}) ▾" : "Filters ▾";
+    // The chip that describes the current filters. Null for a custom mix, which the Filters
+    // button then flags with a count, so a list that's hiding something isn't mistaken for empty.
+    private EpisodeFilterPreset? ActivePreset => Filters.ActivePreset();
 
     // True when filters or the search hide part of the feed's active list.
     private bool IsListNarrowed => Filters.ChangedCount() > 0 || !string.IsNullOrWhiteSpace(searchText);
@@ -273,24 +287,61 @@
     // rows mixed in, so the confirmation count is true. Short lists aren't worth the
     // risk of a mis-click.
     private bool CanMarkFeedAsPlayed =>
-        !IsListNarrowed && selectedFeedId is not null && episodes is { Count: > 5 };
+        !IsListNarrowed && Selection.FeedId is not null && episodes is { Count: > 5 };
 
     protected override async Task OnInitializedAsync()
     {
         ProgressTracker.Changed += OnProgressChanged;
         PlaybackService.PositionSaved += OnPositionSaved;
         PlaybackService.Watched += OnWatched;
+        PlaybackService.PlayingChanged += OnPlayerChanged;
+        PlaybackService.Changed += OnPlayerChanged;
         RefreshNotifier.EpisodesAdded += OnEpisodesAdded;
-        await LoadFeedsAsync();
+        Selection.Changed += OnFeedSelected;
+        Selection.AccentsUpdated += OnAccentsUpdated;
         await LoadEpisodesAsync();
     }
 
-    private void OnProgressChanged() => InvokeAsync(StateHasChanged);
+    private void OnProgressChanged() => InvokeAsync(async () =>
+    {
+        // The open episode's file just landed: re-read it for its size and play state.
+        if (detail is { IsRss: true, IsDownloaded: false } current
+            && ProgressTracker.Get(current.Id) is { Status: DownloadStatus.Completed })
+        {
+            await ReloadDetailAsync();
+        }
 
-    // A pause/stop in the player just saved a resume position; patch that row's badge in
-    // place rather than re-querying the whole list.
+        StateHasChanged();
+    });
+
+    private void OnPlayerChanged() => InvokeAsync(StateHasChanged);
+
+    // The sidebar picked a feed (or fell back to "All feeds").
+    private void OnFeedSelected() => InvokeAsync(async () =>
+    {
+        ClearDetail();
+        confirmingMarkAllPlayed = false;
+        await LoadEpisodesAsync();
+        StateHasChanged();
+    });
+
+    private void OnAccentsUpdated() => InvokeAsync(async () =>
+    {
+        await LoadEpisodesAsync();
+        await ReloadDetailAsync();
+        StateHasChanged();
+    });
+
+    // A pause/stop in the player just saved a resume position; patch that row (and the open
+    // episode) in place rather than re-querying the whole list.
     private void OnPositionSaved(int episodeId, int positionSeconds) => InvokeAsync(() =>
     {
+        if (detail?.Id == episodeId && detail.ResumeSeconds != positionSeconds)
+        {
+            detail = detail with { ResumeSeconds = positionSeconds };
+            StateHasChanged();
+        }
+
         var index = episodes?.FindIndex(e => e.Id == episodeId) ?? -1;
         if (index >= 0 && episodes![index].ResumeSeconds != positionSeconds)
         {
@@ -300,9 +351,15 @@
     });
 
     // Playback just reached the end: the resume position was reset, so the row's
-    // position badge gives way to "Watched".
+    // time left gives way to "Finished".
     private void OnWatched(int episodeId) => InvokeAsync(() =>
     {
+        if (detail?.Id == episodeId)
+        {
+            detail = detail with { ResumeSeconds = 0, IsWatched = true };
+            StateHasChanged();
+        }
+
         var index = episodes?.FindIndex(e => e.Id == episodeId) ?? -1;
         if (index >= 0)
         {
@@ -312,8 +369,9 @@
     });
 
     // A background refresh (periodic timer, refresh-on-open, the Feeds page) stored new
-    // episodes: reload the sidebar counts and the episode list so they show up without a
-    // navigation. Selection, filters and search are kept -- the loads read them as-is.
+    // episodes: reload the episode list so they show up without a navigation (the sidebar
+    // does the same for its counts). Selection, filters and search are kept -- the load
+    // reads them as-is.
     private void OnEpisodesAdded(int feedId) => InvokeAsync(async () =>
     {
         try
@@ -323,7 +381,6 @@
             var debounce = refreshReloadDebounce = CancellationTokenSource.CreateLinkedTokenSource(cts.Token);
             await Task.Delay(RefreshReloadDelay, debounce.Token);
 
-            await LoadFeedsAsync();
             await LoadEpisodesAsync();
             StateHasChanged();
         }
@@ -332,20 +389,6 @@
             // Superseded by a newer refresh, or the page went away.
         }
     });
-
-    private async Task LoadFeedsAsync()
-    {
-        await using var db = await DbContextFactory.CreateDbContextAsync(cts.Token);
-        feeds = await db.Feeds
-            .OrderBy(f => f.Title)
-            .Select(f => new FeedSummary(
-                f.Id,
-                f.Title ?? f.OriginalUrl,
-                f.Episodes.Count(e => !e.IsArchived),
-                f.Episodes.Where(e => !e.IsArchived).Sum(e => e.DurationSeconds) ?? 0,
-                f.ArtworkFileName != null))
-            .ToListAsync(cts.Token);
-    }
 
     private async Task LoadEpisodesAsync()
     {
@@ -370,7 +413,10 @@
             {
                 e.Id,
                 e.Title,
+                e.FeedId,
                 FeedTitle = e.Feed.Title ?? e.Feed.OriginalUrl,
+                HasArtwork = e.Feed.ArtworkFileName != null,
+                e.Feed.AccentColor,
                 e.PublishedAtUtc,
                 e.DurationSeconds,
                 e.ScheduledStartUtc,
@@ -391,45 +437,32 @@
         foreach (var r in rows)
         {
             // The flag can outlive the file (mark-as-played defers a locked delete), so
-            // the badge -- and the Downloaded/Not downloaded filter -- follow what is
+            // the status -- and the Downloaded/Not downloaded filter -- follow what is
             // actually on disk.
-            var fileSize = GetFileSize(r.FeedSlug, r.DownloadedFileName);
-            var isOnDisk = r.IsDownloaded && fileSize is not null;
+            var isOnDisk = r.IsDownloaded && GetFileSize(r.FeedSlug, r.DownloadedFileName) is not null;
             if (!filters.MatchesSource(r.IsYouTube, r.ScheduledStartUtc is not null, isOnDisk))
             {
                 continue;
             }
 
-            var isStreaming = r.IsYouTube && r.ScheduledStartUtc is null;
-            items.Add(new EpisodeListItem(r.Id, r.Title, r.FeedTitle, r.PublishedAtUtc, r.DurationSeconds, r.ScheduledStartUtc, r.IsShort, isStreaming, isOnDisk, r.IsArchived, fileSize, r.ResumeSeconds, r.IsWatched));
+            items.Add(new EpisodeListItem(r.Id, r.Title, r.FeedId, r.FeedTitle, r.HasArtwork, r.AccentColor, r.PublishedAtUtc, r.DurationSeconds, r.ScheduledStartUtc, r.IsYouTube, r.IsShort, isOnDisk, r.IsArchived, r.ResumeSeconds, r.IsWatched));
         }
+
+        var noFeeds = items.Count == 0 && !await db.Feeds.AnyAsync(cts.Token);
 
         if (version == loadVersion)
         {
             episodes = items;
+            hasNoFeeds = noFeeds;
             filterCounts = counts;
         }
     }
 
-    private async Task SelectFeedAsync(int? feedId)
+    private void ClearDetail()
     {
-        selectedFeedId = feedId;
         selectedEpisodeId = null;
         detail = null;
-        confirmingMarkAllPlayed = false;
-        await LoadEpisodesAsync();
-    }
-
-    private async Task ToggleHideEmptyFeedsAsync(ChangeEventArgs e)
-    {
-        Config.HideEmptyFeeds = e.Value is true;
-        Config.Save();
-
-        if (Config.HideEmptyFeeds && selectedFeedId is { } feedId
-            && feeds?.SingleOrDefault(f => f.Id == feedId) is { ActiveCount: 0 })
-        {
-            await SelectFeedAsync(null);
-        }
+        moreFromFeed = [];
     }
 
     private async Task ToggleSortOrderAsync()
@@ -442,12 +475,29 @@
     // One checkable row of the Filters drop-down. Clicking toggles it and leaves the menu
     // open so several filters can be changed in one go.
     private RenderFragment FilterItem(string label, string title, bool isChecked, int? count, Action<bool> set) =>
-        @<button class="filter-item" role="menuitemcheckbox" aria-checked="@(isChecked ? "true" : "false")" title="@title"
+        @<button class="menu-item" role="menuitemcheckbox" aria-checked="@(isChecked ? "true" : "false")" title="@title"
                  @onclick="() => SetFilterAsync(set, !isChecked)">
             <span class="filter-check" aria-hidden="true">@(isChecked ? "✓" : null)</span>
             <span class="filter-label">@label</span>
             <span class="filter-count">@count</span>
         </button>;
+
+    // One-click views. Each replaces the whole filter set, so they never stack.
+    private RenderFragment PresetChip(EpisodeFilterPreset preset, string label) =>
+        @<button class="@(ActivePreset == preset ? "chip on" : "chip")" aria-pressed="@(ActivePreset == preset ? "true" : "false")"
+                 @onclick="() => ApplyPresetAsync(preset)">@label</button>;
+
+    private Task ApplyPresetAsync(EpisodeFilterPreset preset)
+    {
+        Filters.ApplyPreset(preset);
+        return OnFiltersChangedAsync(save: true);
+    }
+
+    private Task ShowEverythingAsync()
+    {
+        searchText = string.Empty;
+        return ResetFiltersAsync();
+    }
 
     private Task SetFilterAsync(Action<bool> set, bool value)
     {
@@ -476,14 +526,13 @@
         // Keep the detail pane only while its episode is still in the list.
         if (selectedEpisodeId is { } id && episodes?.Any(e => e.Id == id) != true)
         {
-            selectedEpisodeId = null;
-            detail = null;
+            ClearDetail();
         }
     }
 
     // The selected feed's episodes (or all of them), before any filter or search.
     private IQueryable<Episode> FeedEpisodes(AppDbContext db) =>
-        selectedFeedId is { } feedId ? db.Episodes.Where(e => e.FeedId == feedId) : db.Episodes;
+        Selection.FeedId is { } feedId ? db.Episodes.Where(e => e.FeedId == feedId) : db.Episodes;
 
     private async Task ToggleFilterMenuAsync()
     {
@@ -521,7 +570,10 @@
             {
                 e.Id,
                 e.Title,
+                e.FeedId,
                 FeedTitle = e.Feed.Title ?? e.Feed.OriginalUrl,
+                HasArtwork = e.Feed.ArtworkFileName != null,
+                e.Feed.AccentColor,
                 e.PublishedAtUtc,
                 e.DurationSeconds,
                 e.ScheduledStartUtc,
@@ -533,16 +585,44 @@
                 e.IsDownloaded,
                 FeedSlug = e.Feed.Slug,
                 e.DownloadedFileName,
+                ResumeSeconds = e.IsPlayed ? 0 : e.PlaybackPositionSeconds,
+                e.IsWatched,
             })
             .SingleOrDefaultAsync(cts.Token);
 
-        detail = row is null
-            ? null
-            : new EpisodeDetail(row.Id, row.Title, row.FeedTitle, row.PublishedAtUtc, row.DurationSeconds, row.ScheduledStartUtc, row.DescriptionHtml, row.IsPlayed, row.IsArchived, row.IsRss, row.IsShort, row.IsDownloaded, GetFileSize(row.FeedSlug, row.DownloadedFileName));
+        if (row is null)
+        {
+            ClearDetail();
+            return;
+        }
+
+        var others = await db.Episodes
+            .Where(e => e.FeedId == row.FeedId && e.Id != row.Id && !e.IsArchived)
+            .OrderByDescending(e => e.PublishedAtUtc)
+            .Take(3)
+            .Select(e => new MoreEpisode(e.Id, e.Title, e.PublishedAtUtc, e.DurationSeconds))
+            .ToListAsync(cts.Token);
+
+        // A quicker click on another episode may have finished first.
+        if (selectedEpisodeId != episodeId)
+        {
+            return;
+        }
+
+        moreFromFeed = others;
+        detail = new EpisodeDetail(row.Id, row.Title, row.FeedId, row.FeedTitle, row.HasArtwork, row.AccentColor, row.PublishedAtUtc, row.DurationSeconds, row.ScheduledStartUtc, row.DescriptionHtml, row.IsPlayed, row.IsArchived, row.IsRss, row.IsShort, row.IsDownloaded, GetFileSize(row.FeedSlug, row.DownloadedFileName), row.ResumeSeconds, row.IsWatched);
     }
+
+    private Task ReloadDetailAsync() =>
+        selectedEpisodeId is { } id ? SelectEpisodeAsync(id) : Task.CompletedTask;
 
     private string GetDownloadStatusText(EpisodeDetail current)
     {
+        if (!current.IsRss)
+        {
+            return string.Empty;
+        }
+
         var snapshot = ProgressTracker.Get(current.Id);
         if (snapshot is not null)
         {
@@ -562,7 +642,7 @@
 
     private bool CanManuallyDownload(EpisodeDetail current)
     {
-        if (current.IsDownloaded)
+        if (!current.IsRss || current.IsDownloaded)
         {
             return false;
         }
@@ -574,13 +654,49 @@
     private void DownloadNow(EpisodeDetail current) =>
         DownloadQueue.Enqueue(current.Id, current.Title, current.FeedTitle);
 
-    private Task PlayRssAsync(int episodeId) => PlaybackService.RequestPlayRssAsync(episodeId, cts.Token);
+    private bool IsLoadedInPlayer(int episodeId) => PlaybackService.Current?.EpisodeId == episodeId;
 
-    private Task PlayYouTubeAsync(int episodeId) => PlaybackService.PlayYouTubeAsync(episodeId, cts.Token);
+    private bool IsPlayingNow(int episodeId) => IsLoadedInPlayer(episodeId) && PlaybackService.IsPlaying;
+
+    private Task PlayAsync(EpisodeDetail current)
+    {
+        if (IsLoadedInPlayer(current.Id))
+        {
+            PlaybackService.RequestToggle();
+            return Task.CompletedTask;
+        }
+
+        return current.IsRss
+            ? PlaybackService.RequestPlayRssAsync(current.Id, cts.Token)
+            : PlaybackService.PlayYouTubeAsync(current.Id, cts.Token);
+    }
+
+    private string PlayLabel(EpisodeDetail current, EpisodeStatus status)
+    {
+        if (IsLoadedInPlayer(current.Id))
+        {
+            return PlaybackService.IsPlaying ? "Pause" : "Resume";
+        }
+
+        // Podcasts play from disk, so an undownloaded one starts once its file arrives.
+        if (current is { IsRss: true, IsDownloaded: false })
+        {
+            return PlaybackService.IsAwaiting(current.Id) ? "Starts when ready"
+                : status.Kind is EpisodeStatusKind.Queued or EpisodeStatusKind.Downloading
+                    ? "Play when ready"
+                    : "Download and play";
+        }
+
+        return status.Kind == EpisodeStatusKind.InProgress && status.Percent is not null
+            ? $"Resume, {status.Text}"
+            : current.ResumeSeconds > 0 ? "Resume" : "Play";
+    }
+
+    private static bool IsPutAway(EpisodeDetail current) => current.IsPlayed || current.IsArchived;
 
     private async Task TogglePlayedAsync(EpisodeDetail current)
     {
-        if (current.IsPlayed)
+        if (IsPutAway(current))
         {
             await UnarchiveAsync(current.Id);
         }
@@ -599,7 +715,7 @@
 
     private async Task MarkFeedAsPlayedAsync()
     {
-        if (selectedFeedId is not { } feedId)
+        if (Selection.FeedId is not { } feedId)
         {
             return;
         }
@@ -617,22 +733,12 @@
 
         // Everything in the list just moved to Archive, so whatever was selected is gone
         // from it -- drop the selection rather than reloading a detail pane for it.
-        selectedEpisodeId = null;
-        detail = null;
+        ClearDetail();
         await RefreshAfterMutationAsync(null);
     }
 
     private async Task RefreshAfterMutationAsync(int? episodeId)
     {
-        await LoadFeedsAsync();
-
-        if (Config.HideEmptyFeeds && selectedFeedId is { } feedId
-            && feeds?.SingleOrDefault(f => f.Id == feedId) is { ActiveCount: 0 })
-        {
-            await SelectFeedAsync(null);
-            return;
-        }
-
         await LoadEpisodesAsync();
 
         if (episodeId is { } id && selectedEpisodeId == id)
@@ -641,36 +747,97 @@
         }
     }
 
-    private static string FormatDuration(int? seconds)
+    private string RowClass(EpisodeListItem episode) =>
+        "episode-row"
+        + (selectedEpisodeId == episode.Id ? " selected" : null)
+        + (episode.IsArchived ? " archived" : null);
+
+    private static string StatusClass(EpisodeStatusKind kind) => kind switch
     {
-        if (seconds is null)
+        EpisodeStatusKind.InProgress or EpisodeStatusKind.Downloading => "episode-status tinted",
+        EpisodeStatusKind.DownloadFailed => "episode-status failed",
+        EpisodeStatusKind.Upcoming => "episode-status upcoming",
+        EpisodeStatusKind.Ready => "episode-status ready",
+        _ => "episode-status",
+    };
+
+    private static IconName StatusIcon(EpisodeStatusKind kind) => kind switch
+    {
+        EpisodeStatusKind.Archived => IconName.Archive,
+        EpisodeStatusKind.Upcoming or EpisodeStatusKind.InProgress or EpisodeStatusKind.Queued => IconName.Clock,
+        EpisodeStatusKind.Downloading => IconName.Download,
+        EpisodeStatusKind.DownloadFailed => IconName.Alert,
+        EpisodeStatusKind.Streaming => IconName.Stream,
+        EpisodeStatusKind.NotDownloaded => IconName.Cloud,
+        _ => IconName.Check,
+    };
+
+    // The status line shows only the most useful fact; the tooltip has the rest.
+    private static string StatusTooltip(EpisodeListItem episode, EpisodeStatusKind kind)
+    {
+        var source = episode.IsYouTube ? "Streams from YouTube"
+            : episode.IsOnDisk ? "Downloaded and ready to play offline"
+            : "Not downloaded yet";
+        return kind switch
         {
-            return string.Empty;
+            EpisodeStatusKind.Upcoming => "Scheduled premiere",
+            EpisodeStatusKind.InProgress => $"Resumes from {FormatPosition(episode.ResumeSeconds)}. {source}.",
+            EpisodeStatusKind.Watched => $"Played through to the end. {source}.",
+            EpisodeStatusKind.Archived => "Played and archived",
+            _ => source,
+        };
+    }
+
+    private static IEnumerable<string> DescribeFacts(EpisodeDetail current)
+    {
+        yield return current.PublishedAtUtc.ToLocalTime().ToString("MMM d, yyyy");
+
+        // An unaired YouTube premiere has no real duration yet; say when it airs instead.
+        if (current.ScheduledStartUtc is { } start)
+        {
+            yield return $"Airs {start.ToLocalTime():MMM d, yyyy h:mm tt}";
+        }
+        else if (current.DurationSeconds is { } seconds)
+        {
+            yield return EpisodeStatus.FormatDuration(seconds);
         }
 
-        var span = TimeSpan.FromSeconds(seconds.Value);
+        if (current.IsShort)
+        {
+            yield return "Short";
+        }
+
+        if (current.FileSizeBytes is { } bytes)
+        {
+            yield return FormatFileSize(bytes);
+        }
+
+        if (current.IsArchived)
+        {
+            yield return "Archived";
+        }
+
+        if (current.IsWatched)
+        {
+            yield return "Finished";
+        }
+    }
+
+    private static string FormatDate(DateTime utc)
+    {
+        var local = utc.ToLocalTime();
+        return local.ToString(local.Year == DateTime.Today.Year ? "MMM d" : "MMM d, yyyy");
+    }
+
+    private static string FormatPosition(int seconds)
+    {
+        var span = TimeSpan.FromSeconds(seconds);
         return span.TotalHours >= 1 ? span.ToString(@"h\:mm\:ss") : span.ToString(@"m\:ss");
     }
 
-    // An unaired YouTube premiere has no real duration yet; show its scheduled air date
-    // in the meta line in place of a "0:00" that would never be accurate.
-    private static string FormatDurationOrSchedule(int? seconds, DateTime? scheduledStartUtc) =>
-        scheduledStartUtc is { } start
-            ? $"Airs {start.ToLocalTime():MMM d, yyyy}"
-            : FormatDuration(seconds);
-
-    // Total listening time of the active (new/unplayed) episodes, shown next to each feed
-    // and the "All feeds" entry. Always "xh xm" so it aligns column-wise in the sidebar.
-    private static string FormatTotalTime(long seconds)
-    {
-        var totalMinutes = (long)Math.Round(seconds / 60.0, MidpointRounding.AwayFromZero);
-        return $"{totalMinutes / 60}h {totalMinutes % 60}m";
-    }
-
-    private static string UpcomingTooltip(DateTime? scheduledStartUtc) =>
-        scheduledStartUtc is { } start
-            ? $"Scheduled premiere — airs {start.ToLocalTime():MMM d, yyyy h:mm tt}"
-            : "Scheduled premiere";
+    // Invariant: a comma decimal separator would be invalid CSS.
+    private static string MeterStyle(double percent) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"--value:{percent:0.#}%");
 
     private static long? GetFileSize(string feedSlug, string? downloadedFileName)
     {
@@ -684,22 +851,17 @@
         return info.Exists ? info.Length : null;
     }
 
-    private static string FormatFileSize(long? bytes)
+    private static string FormatFileSize(long bytes)
     {
-        if (bytes is null)
-        {
-            return string.Empty;
-        }
-
         const double kb = 1024;
         const double mb = kb * 1024;
         const double gb = mb * 1024;
 
-        return bytes.Value switch
+        return bytes switch
         {
-            >= (long)gb => $"{bytes.Value / gb:0.00} GB",
-            >= (long)mb => $"{bytes.Value / mb:0.00} MB",
-            _ => $"{bytes.Value / kb:0.00} KB",
+            >= (long)gb => $"{bytes / gb:0.0} GB",
+            >= (long)mb => $"{bytes / mb:0} MB",
+            _ => $"{bytes / kb:0} KB",
         };
     }
 
@@ -708,15 +870,25 @@
         ProgressTracker.Changed -= OnProgressChanged;
         PlaybackService.PositionSaved -= OnPositionSaved;
         PlaybackService.Watched -= OnWatched;
+        PlaybackService.PlayingChanged -= OnPlayerChanged;
+        PlaybackService.Changed -= OnPlayerChanged;
+        Selection.Changed -= OnFeedSelected;
+        Selection.AccentsUpdated -= OnAccentsUpdated;
         RefreshNotifier.EpisodesAdded -= OnEpisodesAdded;
         cts.Cancel();
         refreshReloadDebounce?.Dispose();
         cts.Dispose();
     }
 
-    private sealed record FeedSummary(int Id, string Title, int ActiveCount, long UnplayedSeconds, bool HasArtwork);
+    private sealed record EpisodeListItem(int Id, string Title, int FeedId, string FeedTitle, bool HasArtwork, string? AccentColor, DateTime PublishedAtUtc, int? DurationSeconds, DateTime? ScheduledStartUtc, bool IsYouTube, bool IsShort, bool IsOnDisk, bool IsArchived, int ResumeSeconds, bool IsWatched)
+    {
+        public EpisodeStatusFacts Facts => new(IsYouTube, IsShort, IsOnDisk, IsArchived, IsWatched, DurationSeconds, ResumeSeconds, ScheduledStartUtc);
+    }
 
-    private sealed record EpisodeListItem(int Id, string Title, string FeedTitle, DateTime PublishedAtUtc, int? DurationSeconds, DateTime? ScheduledStartUtc, bool IsShort, bool IsStreaming, bool IsDownloaded, bool IsArchived, long? FileSizeBytes, int ResumeSeconds, bool IsWatched);
+    private sealed record EpisodeDetail(int Id, string Title, int FeedId, string FeedTitle, bool HasArtwork, string? AccentColor, DateTime PublishedAtUtc, int? DurationSeconds, DateTime? ScheduledStartUtc, string? DescriptionHtml, bool IsPlayed, bool IsArchived, bool IsRss, bool IsShort, bool IsDownloaded, long? FileSizeBytes, int ResumeSeconds, bool IsWatched)
+    {
+        public EpisodeStatusFacts Facts => new(!IsRss, IsShort, IsDownloaded, IsArchived, IsWatched, DurationSeconds, ResumeSeconds, ScheduledStartUtc);
+    }
 
-    private sealed record EpisodeDetail(int Id, string Title, string FeedTitle, DateTime PublishedAtUtc, int? DurationSeconds, DateTime? ScheduledStartUtc, string? DescriptionHtml, bool IsPlayed, bool IsArchived, bool IsRss, bool IsShort, bool IsDownloaded, long? FileSizeBytes);
+    private sealed record MoreEpisode(int Id, string Title, DateTime PublishedAtUtc, int? DurationSeconds);
 }

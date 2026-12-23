@@ -71,6 +71,43 @@ internal sealed class EpisodeFilters
         InProgressOnly = defaults.InProgressOnly;
     }
 
+    /// <summary>Replaces every filter with one of the library's one-click views.</summary>
+    public void ApplyPreset(EpisodeFilterPreset preset)
+    {
+        Reset();
+        switch (preset)
+        {
+            case EpisodeFilterPreset.InProgress:
+                InProgressOnly = true;
+                break;
+            case EpisodeFilterPreset.Downloaded:
+                (NotDownloaded, Streamed, Upcoming) = (false, false, false);
+                break;
+            case EpisodeFilterPreset.Shorts:
+                Longs = false;
+                break;
+        }
+    }
+
+    /// <summary>The one-click view the filters currently amount to, or null for a custom mix.</summary>
+    public EpisodeFilterPreset? ActivePreset()
+    {
+        foreach (var preset in Enum.GetValues<EpisodeFilterPreset>())
+        {
+            var candidate = new EpisodeFilters();
+            candidate.ApplyPreset(preset);
+            if (candidate.Settings() == Settings())
+            {
+                return preset;
+            }
+        }
+
+        return null;
+    }
+
+    private (bool, bool, bool, bool, bool, bool, bool, bool, bool) Settings() =>
+        (Unplayed, Archived, Shorts, Longs, Downloaded, NotDownloaded, Streamed, Upcoming, InProgressOnly);
+
     /// <summary>
     /// Translates the filters (plus an optional case-insensitive title search) into SQL.
     /// The Downloaded/Not downloaded split here goes by the <see cref="Episode.IsDownloaded"/>
@@ -177,6 +214,15 @@ internal sealed class EpisodeFilters
         isYouTube
             ? (isUpcoming ? Upcoming : Streamed)
             : (isOnDisk ? Downloaded : NotDownloaded);
+}
+
+/// <summary>The library's one-click filter chips; each stands for a full set of <see cref="EpisodeFilters"/>.</summary>
+internal enum EpisodeFilterPreset
+{
+    All,
+    InProgress,
+    Downloaded,
+    Shorts,
 }
 
 /// <summary>Per-box episode counts shown in the Filters menu (see <see cref="EpisodeFilters.CountAsync"/>).</summary>

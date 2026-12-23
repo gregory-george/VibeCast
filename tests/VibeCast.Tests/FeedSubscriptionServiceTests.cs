@@ -203,7 +203,7 @@ public class FeedSubscriptionServiceTests
             new DownloadQueue(tracker),
             new DownloadCancellationRegistry(tracker),
             tracker,
-            new FeedArtworkService(httpClient, factory, NullLogger<FeedArtworkService>.Instance),
+            new FeedArtworkService(httpClient, factory, new FeedRefreshNotifier(), NullLogger<FeedArtworkService>.Instance),
             config);
     }
 

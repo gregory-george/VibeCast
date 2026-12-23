@@ -85,19 +85,27 @@ kept for history, not an active spec.
   Log pages) and `EventLogRange` (the page's date-range presets).
 - **`Episodes/`**, **`Retention/`**, **`Playback/`**, **`Opml/`**, **`Shutdown/`**,
   **`Logging/`** — one concern each, named for it.
-- **`Components/`** — the Blazor Server UI (`.razor`). This is where the front end lives:
-  - `Components/Pages/` — routable pages: **`Home`** (the library: sidebar feed list +
-    episode list), `Feeds`, `Downloads`, `EventLog` (`/events`), `Settings`, plus
+- **`Components/`** — the Blazor Server UI (`.razor`). This is where the front end lives.
+  Shared pieces sit at its root: `FeedCover` (cover art, or an initial on the feed's accent),
+  `Icon`/`IconName` (the inline SVG icon set), and `LibrarySelection` (scoped: the feed the
+  library shows, shared by the sidebar and `Home`).
+  - `Components/Pages/` — routable pages: **`Home`** (the library: episode list + open
+    episode), `Feeds`, `Downloads`, `EventLog` (`/events`), `Settings`, plus
     `Error`/`NotFound`.
-  - `Components/Layout/` — `MainLayout`, **`NowPlaying`** (the persistent now-playing player,
+  - `Components/Layout/` — `MainLayout` (the page shell), **`Sidebar`** (navigation + feed
+    list, on every page), `BareLayout` (error page only: no sidebar or player),
+    **`NowPlaying`** (the persistent now-playing player,
     outside the router so it survives navigation), and **`ReconnectModal`** (custom-styled
     Blazor Server reconnect/resume dialog).
   - `App.razor` sets `<html data-theme>` from `AppConfig.Theme` (see UI below); `Routes.razor`
     wires the router and default layout.
 - **`wwwroot/js/`** — the JS interop modules: `audioPlayer.js` (HTML5), `youtubePlayer.js`
-  (IFrame API), `nowPlayingUi.js` (arrow-key skip + Esc listeners, video resize drag), and
-  `theme.js` (applies a Settings theme change live). `ReconnectModal` keeps its script
-  collocated (`ReconnectModal.razor.js`).
+  (IFrame API), `scrubber.js` (the player's position bar), `nowPlayingUi.js` (arrow-key skip +
+  Esc listeners, video resize drag), `coverAccent.js` (samples a cover's color), `shell.js`
+  (scroll resets), and `theme.js` (applies a Settings theme change live). `ReconnectModal` keeps
+  its script collocated (`ReconnectModal.razor.js`).
+- **`Resources/`** — the tray/exe icon and the full-size logo. The logo isn't shipped; the site
+  uses the 128 px copy in `wwwroot/images/`.
 
 ## Hard rules — do not break these
 
@@ -189,13 +197,13 @@ These are the things that silently break the app if violated.
   the user left off (`0` = start from the beginning). Saved on **pause**, on **stop/close and
   switching episodes** (in `NowPlaying.OnPlaybackChanged`, before the render tears the old
   player down), and by a ~5 s periodic timer while playing. Reaching the **end resets it to 0**
-  and sets **`IsWatched`** (the list's "Watched" badge, patched live via
+  and sets **`IsWatched`** (the list's "Finished" status, patched live via
   `PlaybackService.Watched`) — independent of `IsPlayed`, which only follows on completion when
   `AutoMarkOnCompletion` is on; a zero reading otherwise never overwrites a stored position. Saves are keyed to the episode
   actually loaded in the player (JS events carry their episode id), never
   `PlaybackService.Current`, which flips before the new player loads. **Only unplayed episodes
   are written** (`SavePlaybackPositionAsync` skips played rows). The episode list shows a
-  non-zero position as a badge, patched live via `PlaybackService.PositionSaved`.
+  non-zero position as time left plus a progress bar, patched live via `PlaybackService.PositionSaved`.
 
 ## Behavioral invariants
 
@@ -215,14 +223,16 @@ These are the things that silently break the app if violated.
   interval after startup (launch-time refresh stays `RefreshOnOpen`'s job).
 - **Open library pages follow background refreshes:** a refresh that stores new episodes raises
   the singleton `Feeds/FeedRefreshNotifier` (`FeedRefreshService` itself is scoped), and `Home`
-  reloads its sidebar counts and episode list — debounced ~1 s so a "Refresh all" burst is one
-  reload — keeping the current selection, filters and search.
+  reloads its episode list — debounced ~1 s so a "Refresh all" burst is one reload — keeping the
+  current selection, filters and search. The `Sidebar` reloads its counts on the same signal and
+  on every `EventLogNotifier.Recorded` (all count-changing actions write a log entry), so nothing
+  has to tell it about a change explicitly.
 - **Paused feeds** (`Feed.IsPaused`, toggled from the Feeds page) are excluded from
   `RefreshAllAsync` entirely — periodic timer, refresh-on-open and "Refresh all" all skip
   them — and never auto-download (the `AutoDownloadGate` and the startup sweep both check
   the flag). Pausing touches nothing else: episodes, downloaded files and retention are
-  left as-is, so resuming just puts the feed back in the rotation. A paused row renders
-  struck-through on the Feeds page and hides its per-feed Refresh button.
+  left as-is, so resuming just puts the feed back in the rotation. A paused feed's
+  title renders struck-through on the Feeds page and its menu has no "Refresh now".
 - **Refresh is concurrent but bounded** (4 feeds at a time — WAL is single-writer; the 30 s
   busy timeout absorbs the write contention). Each fetch retries **transient** failures only
   (timeout / 408 / 429 / 5xx / transport; 3 attempts, exponential backoff) — other 4xx and
@@ -299,8 +309,30 @@ These are the things that silently break the app if violated.
   URL in the default browser — no params, no embed. Escape hatch for codecs the browser's HTML5
   engine can't play.
 
+- **Player bar** (`NowPlaying`): a normal-flow row at the bottom of `MainLayout`'s full-height
+  shell, **never `position: fixed`** (theater mode excepted), so it can't cover the page above it.
+  Podcast audio has our own controls; `<video>` keeps the browser's (its only volume control).
+  The position bar is drawn and polled entirely in `scrubber.js` for all three player kinds —
+  Blazor renders its container empty and must never render children into it.
+- Play/Pause on the library's episode header goes through `PlaybackService.RequestToggle()` when
+  that episode is already loaded (playing it "again" is a no-op for the player), and reads
+  `PlaybackService.IsPlaying`, which only the player sets.
+
 ### General UI
 
+- **Feed accent color** (`Feed.AccentColor`): each feed's own color, used for its episode header,
+  play button and progress bars. The **browser** samples it (`coverAccent.js`, driven by
+  `Sidebar`, once per downloaded cover) because covers are untrusted images we don't decode in
+  process. `Feeds/AccentColor` then re-parses the result and clamps its luminance so near-black
+  text on it always clears 4.5:1; never put a sampled color in a style without going through
+  `AccentColor.ToStyle`. `null` = not sampled yet (new artwork resets it); a colorless cover
+  stores the brand cyan. For accent-colored text or thin marks on a page background use
+  `light-dark(var(--feed-accent-deep), var(--feed-accent))`.
+- **Episode rows** show one status, not a set of badges: `Episodes/EpisodeStatus` picks it (live
+  download → premiere → archived → time left → finished → ready/streaming/not downloaded). Rows
+  are grouped under `Episodes/EpisodeDateGroup` headings (days for the past week, then months).
+- **Colors** are `light-dark()` tokens at the top of `app.css`; components use tokens, not
+  literals. `[data-theme]` only flips `color-scheme`.
 - **Theme** (`AppConfig.Theme`: `"Light"` / `"Dark"` / `"System"`, default `"System"`).
   `App.razor` stamps `data-theme` on `<html>`; `"System"` leaves it unset so the stylesheet
   follows the OS via `prefers-color-scheme`. A Settings change re-stamps it live via
@@ -310,7 +342,9 @@ These are the things that silently break the app if violated.
   of the small video player, set by dragging its resize handle — that JS resize handle is one of
   the concurrent `config.json` writers the `AppConfig` lock guards).
 - **Episode filters** (`Episodes/EpisodeFilters`, persisted as `AppConfig.EpisodeFilters`, shown
-  as the library's "Filters" drop-down). Each checked box *includes* its slice; boxes OR within a
+  as the library's filter chips plus a full filter menu). The chips (All / In progress /
+  Downloaded / Shorts) are `EpisodeFilterPreset`s that **replace** the whole filter set. In the
+  menu, each checked box *includes* its slice; boxes OR within a
   group, groups AND: **Status** Unplayed (= not archived) / Archived · **Type** Shorts (YouTube,
   no enclosure, ≤ 5 min) / Longs (everything else, podcasts included) · **Source** Downloaded /
   Not downloaded (RSS, by **file on disk**, not just the flag) / Streamed / Upcoming (YouTube, by
@@ -383,7 +417,7 @@ These are the things that silently break the app if violated.
 - **Scheduled premieres/live streams** appear in `videos.xml` before they air but their watch
   page reports `lengthSeconds:"0"`. That zero is treated as **unknown, not a real zero-length
   episode** — the duration stays `null` and the page's `scheduledStartTime` is stored in
-  **`Episode.ScheduledStartUtc`** (drives the "Upcoming" badge; a non-null value with null
+  **`Episode.ScheduledStartUtc`** (drives the "Airs …" status; a non-null value with null
   duration = not yet aired). The refresh path re-scrapes recent YouTube episodes still missing a
   duration (`BackfillFeedAsync`, bounded to a 45-day pubdate window), so the real length lands
   once the video airs and the scheduled-start clears. Don't skip these items at ingest — the

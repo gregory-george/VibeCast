@@ -2,73 +2,147 @@
 @rendermode InteractiveServer
 @inject DownloadProgressTracker ProgressTracker
 @inject DownloadCancellationRegistry CancellationRegistry
+@inject IDbContextFactory<AppDbContext> DbContextFactory
+@using Microsoft.EntityFrameworkCore
+@using VibeCast.Data
 @using VibeCast.Downloads
 @implements IDisposable
 
 <PageTitle>Downloads - VibeCast</PageTitle>
 
 <div class="page">
+    <h1>Downloads</h1>
 
-<h1>Downloads</h1>
+    @{
+        var snapshots = ProgressTracker.GetAll();
+        var active = snapshots
+            .Where(s => s.Status is DownloadStatus.Downloading or DownloadStatus.Queued)
+            .OrderByDescending(s => s.Status == DownloadStatus.Downloading)
+            .ToList();
+        var ended = snapshots.Except(active).OrderByDescending(s => s.Status == DownloadStatus.Failed).ToList();
+    }
 
-<p><a href="/">&larr; Back to library</a></p>
+    @if (snapshots.Count == 0)
+    {
+        <div class="empty-state">
+            <strong>No downloads yet</strong>
+            <span>New podcast episodes download on their own as your feeds refresh.</span>
+        </div>
+    }
 
-@{
-    var snapshots = ProgressTracker.GetAll().OrderByDescending(s => s.Status == DownloadStatus.Downloading).ToList();
-}
+    @if (active.Count > 0)
+    {
+        <section>
+            <h2>In progress</h2>
+            <ul class="download-list">
+                @foreach (var snapshot in active)
+                {
+                    @DownloadCard(snapshot)
+                }
+            </ul>
+        </section>
+    }
 
-@if (snapshots.Count == 0)
-{
-    <p>No downloads yet.</p>
-}
-else
-{
-    <table>
-        <thead>
-            <tr>
-                <th>Episode</th>
-                <th>Feed</th>
-                <th>Status</th>
-                <th>Progress</th>
-                <th></th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var snapshot in snapshots)
-            {
-                <tr>
-                    <td>@snapshot.EpisodeTitle</td>
-                    <td>@snapshot.FeedTitle</td>
-                    <td>
-                        @snapshot.Status
-                        @if (snapshot.Status == DownloadStatus.Failed && snapshot.ErrorMessage is not null)
-                        {
-                            <span class="error"> - @snapshot.ErrorMessage</span>
-                        }
-                    </td>
-                    <td>@FormatProgress(snapshot)</td>
-                    <td>
-                        @if (snapshot.Status is DownloadStatus.Queued or DownloadStatus.Downloading)
-                        {
-                            <button @onclick="() => Cancel(snapshot.EpisodeId)">Cancel</button>
-                        }
-                    </td>
-                </tr>
-            }
-        </tbody>
-    </table>
-}
-
+    @if (ended.Count > 0)
+    {
+        <section>
+            <h2>This session</h2>
+            <ul class="download-list">
+                @foreach (var snapshot in ended)
+                {
+                    @DownloadCard(snapshot)
+                }
+            </ul>
+        </section>
+    }
 </div>
 
 @code {
-    protected override void OnInitialized() => ProgressTracker.Changed += OnChanged;
+    private readonly CancellationTokenSource cts = new();
+    private Dictionary<int, CoverInfo> covers = [];
 
-    private void OnChanged() => InvokeAsync(StateHasChanged);
+    protected override async Task OnInitializedAsync()
+    {
+        ProgressTracker.Changed += OnChanged;
+        await LoadCoversAsync();
+    }
+
+    private RenderFragment DownloadCard(DownloadProgressSnapshot snapshot)
+    {
+        var cover = covers.GetValueOrDefault(snapshot.EpisodeId);
+        return @<li @key="snapshot.EpisodeId" class="download-card" style="@AccentColor.ToStyle(cover?.AccentColor)">
+            <FeedCover Title="@snapshot.FeedTitle" Src="@(cover is null ? null : FeedCover.UrlFor(cover.FeedId, cover.HasArtwork))" Accent="@cover?.AccentColor" Size="56" />
+            <div class="download-text">
+                <div class="download-title">@snapshot.EpisodeTitle</div>
+                <div class="download-meta">
+                    <span>@snapshot.FeedTitle</span>
+                    <span class="@(snapshot.Status == DownloadStatus.Failed ? "error" : null)">@Describe(snapshot)</span>
+                </div>
+                @if (snapshot.Status == DownloadStatus.Downloading)
+                {
+                    <span class="meter" style="--value:@(snapshot.PercentComplete ?? 0)%"><span></span></span>
+                }
+            </div>
+            @if (snapshot.Status is DownloadStatus.Queued or DownloadStatus.Downloading)
+            {
+                <button @onclick="() => Cancel(snapshot.EpisodeId)">Cancel</button>
+            }
+        </li>;
+    }
+
+    private static string Describe(DownloadProgressSnapshot snapshot) => snapshot.Status switch
+    {
+        DownloadStatus.Queued => "Waiting its turn",
+        DownloadStatus.Downloading => snapshot.FormatProgress(),
+        DownloadStatus.Completed => "Downloaded",
+        DownloadStatus.Failed => $"Failed: {snapshot.ErrorMessage ?? "unknown error"}",
+        DownloadStatus.Canceled => "Canceled",
+        _ => snapshot.Status.ToString(),
+    };
+
+    // Progress reports carry titles but not the feed; look that up once per episode.
+    private async Task LoadCoversAsync()
+    {
+        var ids = ProgressTracker.GetAll().Select(s => s.EpisodeId).ToList();
+        await using var db = await DbContextFactory.CreateDbContextAsync(cts.Token);
+        var found = await db.Episodes
+            .Where(e => ids.Contains(e.Id))
+            .Select(e => new { e.Id, Cover = new CoverInfo(e.FeedId, e.Feed.ArtworkFileName != null, e.Feed.AccentColor) })
+            .ToDictionaryAsync(e => e.Id, e => e.Cover, cts.Token);
+
+        // An episode whose feed was just deleted has no row; remember that too, so it isn't
+        // looked up again on every progress tick.
+        covers = ids.ToDictionary(id => id, id => found.GetValueOrDefault(id) ?? CoverInfo.None);
+    }
+
+    private void OnChanged() => InvokeAsync(async () =>
+    {
+        try
+        {
+            if (ProgressTracker.GetAll().Any(s => !covers.ContainsKey(s.EpisodeId)))
+            {
+                await LoadCoversAsync();
+            }
+
+            StateHasChanged();
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+        {
+            // The page went away.
+        }
+    });
 
     private void Cancel(int episodeId) => CancellationRegistry.TryCancel(episodeId);
 
-    private static string FormatProgress(DownloadProgressSnapshot snapshot) => snapshot.FormatProgress();
+    public void Dispose()
+    {
+        ProgressTracker.Changed -= OnChanged;
+        cts.Cancel();
+        cts.Dispose();
+    }
 
-    public void Dispose() => ProgressTracker.Changed -= OnChanged;
+    private sealed record CoverInfo(int FeedId, bool HasArtwork, string? AccentColor)
+    {
+        public static readonly CoverInfo None = new(0, false, null);
+    }
 }

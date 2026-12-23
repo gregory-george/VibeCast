@@ -1,0 +1,37 @@
+@* A feed's cover art, or its initial on the feed's accent when there's none to show. Always
+   decorative: the feed's or episode's name is next to it. *@
+<span class="feed-cover" style="--cover-size:@(Size)px;@AccentColor.ToStyle(Accent)" aria-hidden="true">
+    @if (Src is not null && Src != failedSrc)
+    {
+        <img src="@Src" alt="" decoding="async" @onerror="() => failedSrc = Src" />
+    }
+    else
+    {
+        @Initial
+    }
+</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>The artwork endpoint URL (see <see cref="UrlFor"/>), or null when the feed has no artwork.</summary>
+    [Parameter]
+    public string? Src { get; set; }
+
+    [Parameter]
+    public string? Accent { get; set; }
+
+    [Parameter]
+    public int Size { get; set; } = 56;
+
+    // The file can be gone from disk while the feed still lists it.
+    private string? failedSrc;
+
+    private string Initial => Title.FirstOrDefault(char.IsLetterOrDigit) is var letter and not '\0'
+        ? char.ToUpperInvariant(letter).ToString()
+        : "?";
+
+    public static string? UrlFor(int feedId, bool hasArtwork) =>
+        hasArtwork ? $"/media/feeds/{feedId}/artwork" : null;
+}

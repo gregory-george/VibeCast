@@ -60,6 +60,10 @@ export function setRate(mediaEl, rate) {
     mediaEl.preservesPitch = true;
 }
 
+export function setVolume(mediaEl, volume) {
+    mediaEl.volume = volume;
+}
+
 export function getCurrentTime(mediaEl) {
     return mediaEl.currentTime || 0;
 }

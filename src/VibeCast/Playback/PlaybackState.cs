@@ -18,4 +18,5 @@ internal sealed record PlaybackState(
     string ExternalTarget,
     int InitialPositionSeconds,
     bool IsVideo,
-    string? ArtworkUrl);
+    string? ArtworkUrl,
+    string? AccentColor);

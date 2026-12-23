@@ -1,241 +1,91 @@
 .library {
     display: flex;
-    height: 100vh;
-    font-family: inherit;
-    background: var(--vc-bg);
-    color: var(--vc-text);
+    height: 100%;
 }
-
-.feed-sidebar {
-    width: 220px;
-    flex-shrink: 0;
-    border-right: 1px solid var(--vc-border);
-    background: var(--vc-surface);
-    padding: 0.85rem 0.75rem;
-    overflow-y: auto;
-}
-
-    .feed-sidebar h1 {
-        font-size: 1.35rem;
-        font-weight: 700;
-        letter-spacing: -0.02em;
-        margin: 0.1rem 0 0.85rem 0.35rem;
-        background: var(--vc-gradient);
-        -webkit-background-clip: text;
-        background-clip: text;
-        -webkit-text-fill-color: transparent;
-        color: var(--vc-accent);
-    }
-
-    .feed-sidebar ul {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-    }
-
-    .feed-sidebar button {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 0.5rem;
-        width: 100%;
-        text-align: left;
-        background: none;
-        border: 1px solid transparent;
-        padding: 0.4rem 0.55rem;
-        margin-bottom: 1px;
-        cursor: pointer;
-        border-radius: var(--vc-radius-sm);
-        color: var(--vc-text);
-        transition: background 0.12s ease;
-    }
-
-        .feed-sidebar button:hover {
-            background: var(--vc-surface-2);
-            border-color: transparent;
-        }
-
-        .feed-sidebar button.selected {
-            background: var(--vc-accent-soft);
-            color: var(--vc-accent-strong);
-            font-weight: 600;
-            box-shadow: inset 3px 0 0 var(--vc-accent);
-        }
-
-    .feed-sidebar .count {
-        color: var(--vc-text-faint);
-        font-size: 0.82rem;
-        font-variant-numeric: tabular-nums;
-        flex-shrink: 0;
-    }
-
-    .feed-sidebar button.selected .count {
-        color: var(--vc-accent);
-    }
-
-    .feed-sidebar .feed-metrics {
-        display: flex;
-        align-items: baseline;
-        gap: 0.5rem;
-        flex-shrink: 0;
-    }
-
-    .feed-sidebar .feed-time {
-        color: var(--vc-text-faint);
-        font-size: 0.75rem;
-        font-variant-numeric: tabular-nums;
-        white-space: nowrap;
-        flex-shrink: 0;
-    }
-
-    .feed-sidebar button.selected .feed-time {
-        color: var(--vc-accent);
-    }
-
-    .feed-sidebar .feed-name {
-        display: flex;
-        align-items: center;
-        gap: 0.45rem;
-        min-width: 0;
-        overflow: hidden;
-    }
-
-    .feed-sidebar .feed-title-text {
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .feed-sidebar .feed-art {
-        width: 1.3rem;
-        height: 1.3rem;
-        flex-shrink: 0;
-        border-radius: 4px;
-        object-fit: cover;
-    }
-
-    .feed-sidebar .feed-filter {
-        font-size: 0.8rem;
-        color: var(--vc-text-muted);
-        padding: 0.35rem 0.55rem 0.6rem;
-        line-height: 1.35;
-    }
-
-    .feed-sidebar > p {
-        margin: 0.15rem 0;
-        padding: 0 0.55rem;
-        font-size: 0.88rem;
-    }
 
 .episode-list {
-    width: 360px;
-    flex-shrink: 0;
+    flex: 0 0 clamp(21rem, 36%, 31rem);
+    box-sizing: border-box;
+    margin: 0;
+    padding: 1.25rem;
     border-right: 1px solid var(--vc-border);
-    background: var(--vc-bg);
     overflow-y: auto;
-    padding: 0.85rem;
 }
 
 .episode-list-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 0.6rem;
+    gap: 0.75rem;
 }
 
-    .episode-list-header h2 {
-        font-size: 1.05rem;
-        font-weight: 600;
+    .episode-list-header h1 {
+        min-width: 0;
         margin: 0;
+        font-size: 1.6rem;
+        line-height: 1.2;
+        overflow-wrap: anywhere;
     }
 
-    .episode-list-header label {
-        font-size: 0.82rem;
-        color: var(--vc-text-muted);
-    }
-
-.episode-list-controls {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
+.quiet {
+    flex: none;
+    gap: 0.35rem;
+    padding: 0.25rem 0.6rem;
+    background: none;
+    color: var(--vc-text-muted);
+    font-weight: 400;
+    font-size: 0.93rem;
 }
 
-    .episode-list-controls > button,
-    .filter-button {
-        font-size: 0.82rem;
-        padding: 0.25rem 0.6rem;
+.episode-search {
+    width: 100%;
+    margin: 0.75rem 0;
+}
+
+    .episode-list input[type="search"].episode-search {
+        min-height: 2.75rem;
+        padding-inline: 1rem;
+        border-color: transparent;
+        border-radius: 14px;
+        background: var(--vc-surface-2);
     }
 
-.filter-menu {
+/* Filter chips. The last one opens the full menu. */
+.filter-bar {
     position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
 }
 
-/* A filtered list reads as "something is hidden" at a glance. */
-.filter-button.filtered {
-    border-color: var(--vc-accent);
-    color: var(--vc-accent-strong);
-    background: var(--vc-accent-soft);
+    /* The menu hangs off the whole bar: its button can wrap to the left edge of a narrow
+       list, where a menu aligned to the button would be cut off. */
+    .filter-bar .menu-anchor {
+        position: static;
+    }
+
+.chip {
+    min-height: 2.25rem;
+    gap: 0.4rem;
+    padding: 0.25rem 0.75rem;
+    font-size: 0.93rem;
 }
 
-/* Invisible full-window layer under the open menu: a click anywhere outside closes it. */
-.filter-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 20;
-}
-
-.filter-dropdown {
-    position: absolute;
-    top: calc(100% + 4px);
-    right: 0;
-    z-index: 21;
-    min-width: 190px;
-    padding: 0.3rem;
-    background: var(--vc-surface);
-    border: 1px solid var(--vc-border-strong);
-    border-radius: var(--vc-radius);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
-}
-
-    .filter-dropdown hr {
-        border: none;
-        border-top: 1px solid var(--vc-border);
-        margin: 0.3rem 0;
+    .chip.on, .chip.on:hover:not(:disabled) {
+        background: var(--vc-text);
+        color: var(--vc-bg);
     }
 
 .filter-group-label {
-    padding: 0.35rem 0.5rem 0.15rem;
-    font-size: 0.7rem;
+    padding: 0.45rem 0.7rem 0.1rem;
+    font-size: 0.84rem;
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--vc-text-faint);
+    color: var(--vc-text-muted);
 }
-
-.filter-item,
-.filter-reset {
-    display: flex;
-    align-items: center;
-    width: 100%;
-    text-align: left;
-    font-size: 0.85rem;
-    padding: 0.3rem 0.5rem;
-    border: 1px solid transparent;
-    background: none;
-    white-space: nowrap;
-}
-
-    .filter-item:hover:not(:disabled),
-    .filter-reset:hover:not(:disabled) {
-        background: var(--vc-surface-2);
-        border-color: transparent;
-    }
 
 .filter-check {
-    display: inline-block;
-    width: 1.2rem;
-    flex-shrink: 0;
+    width: 1rem;
+    flex: none;
     color: var(--vc-accent);
     font-weight: 700;
 }
@@ -246,153 +96,333 @@
 
 .filter-count {
     margin-left: 1rem;
-    font-size: 0.78rem;
-    color: var(--vc-text-faint);
+    font-size: 0.87rem;
+    color: var(--vc-text-muted);
     font-variant-numeric: tabular-nums;
 }
 
-.filter-reset {
-    padding-left: calc(0.5rem + 1.2rem);
-    color: var(--vc-text-muted);
+.menu-panel .menu-item.filter-reset {
+    padding-left: 2.2rem;
 }
 
-.episode-search {
-    width: 100%;
-    box-sizing: border-box;
-    margin-bottom: 0.6rem;
-    font-size: 0.85rem;
+.date-heading {
+    margin: 1.3rem 0 0.25rem;
+    font: 600 0.93rem/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    letter-spacing: 0;
+    color: var(--vc-text-muted);
 }
 
 .episode-list ul {
     list-style: none;
-    margin: 0;
+    margin: 0 -0.6rem;
     padding: 0;
 }
 
-.episode-list li {
-    padding: 0.6rem 0.65rem;
-    margin-bottom: 2px;
-    border: 1px solid transparent;
-    border-radius: var(--vc-radius);
-    cursor: pointer;
-    transition: background 0.12s ease, border-color 0.12s ease;
+.episode-row {
+    display: flex;
+    justify-content: flex-start;
+    gap: 0.9rem;
+    width: 100%;
+    padding: 0.6rem;
+    border-radius: 18px;
+    background: none;
+    font-weight: 400;
+    text-align: left;
 }
 
-    .episode-list li:hover {
-        background: var(--vc-surface);
-        border-color: var(--vc-border);
+    .episode-row:hover:not(:disabled) {
+        background: color-mix(in srgb, var(--vc-surface-2) 60%, transparent);
     }
 
-    .episode-list li.selected {
-        background: var(--vc-surface);
-        border-color: var(--vc-accent);
-        box-shadow: 0 0 0 1px var(--vc-accent), 0 2px 8px var(--vc-focus-glow);
+    .episode-row.selected, .episode-row.selected:hover:not(:disabled) {
+        background: var(--vc-surface-2);
     }
+
+    .episode-row:active:not(:disabled) {
+        transform: scale(0.99);
+    }
+
+    .episode-row.archived ::deep .feed-cover {
+        opacity: 0.55;
+    }
+
+.episode-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.episode-title {
+    font-weight: 600;
+    line-height: 1.32;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+.episode-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 0.7rem;
+    font-size: 0.87rem;
+    color: var(--vc-text-muted);
+}
+
+.episode-feed {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.episode-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    white-space: nowrap;
+}
+
+    .episode-status.tinted {
+        color: light-dark(var(--feed-accent-deep), var(--feed-accent));
+        font-weight: 600;
+    }
+
+    .episode-status.ready {
+        color: var(--vc-success);
+    }
+
+    .episode-status.upcoming {
+        color: var(--vc-warning);
+    }
+
+    .episode-status.failed {
+        color: var(--vc-danger);
+    }
+
+.episode-row .meter {
+    margin-top: 0.3rem;
+}
+
+.episode-row.selected .meter {
+    background: var(--vc-surface-3);
+}
 
 .episode-list-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.4rem;
-    margin-top: 0.75rem;
-    padding-top: 0.6rem;
-    border-top: 1px solid var(--vc-border);
-    font-size: 0.82rem;
-    color: var(--vc-text-muted);
-}
-
-    .episode-list-actions button {
-        font-size: 0.82rem;
-        padding: 0.25rem 0.6rem;
-    }
-
-.episode-title {
-    font-weight: 500;
-    color: var(--vc-text);
-    margin-bottom: 0.15rem;
-}
-
-.episode-meta {
-    color: var(--vc-text-muted);
-    font-size: 0.82rem;
-}
-
-.shorts-badge,
-.upcoming-badge,
-.streaming-badge,
-.downloaded-badge,
-.position-badge,
-.watched-badge,
-.archived-badge {
-    display: inline-block;
-    margin-left: 0.4rem;
-    padding: 0.05rem 0.4rem;
-    border-radius: 999px;
-    font-size: 0.7rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.02em;
-    vertical-align: middle;
-}
-
-.shorts-badge {
-    background: var(--vc-accent-soft);
-    color: var(--vc-accent-strong);
-}
-
-.upcoming-badge {
-    border: 1px solid var(--vc-warning);
-    color: var(--vc-warning);
-}
-
-.streaming-badge {
-    border: 1px solid var(--vc-accent-bright);
-    color: var(--vc-accent-bright);
-}
-
-.downloaded-badge {
-    border: 1px solid var(--vc-success);
-    color: var(--vc-success);
-}
-
-.archived-badge {
-    border: 1px solid var(--vc-border-strong);
-    color: var(--vc-text-muted);
-}
-
-.position-badge {
-    background: var(--vc-accent);
-    color: var(--vc-on-accent);
-    font-variant-numeric: tabular-nums;
-}
-
-/* Soft fill (vs Downloaded's outline) so the two green badges stay distinct, and the
-   tinted text stays readable in both themes. */
-.watched-badge {
-    background: color-mix(in srgb, var(--vc-success) 18%, transparent);
-    color: var(--vc-success);
+    gap: 0.5rem;
+    margin-top: 1rem;
 }
 
 .episode-detail {
-    flex-grow: 1;
+    container-type: inline-size;
+    flex: 1;
+    min-width: 0;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 1.25rem;
     overflow-y: auto;
-    padding: 1.25rem 1.75rem;
-    background: var(--vc-bg);
 }
 
-    .episode-detail h2 {
-        font-size: 1.4rem;
-        font-weight: 600;
-        letter-spacing: -0.01em;
-        margin: 0 0 0.4rem;
+    .episode-detail > .empty-state {
+        min-height: 70%;
+        justify-content: center;
+    }
+
+.pulse-line {
+    width: 14rem;
+    margin-bottom: 0.75rem;
+    color: var(--vc-accent);
+}
+
+/* The episode header: a flat field of the feed's own color with near-black type on it,
+   the same in both themes. */
+.hero {
+    display: flex;
+    flex-wrap: wrap-reverse;
+    align-items: center;
+    gap: 1.75rem;
+    padding: clamp(1.25rem, 3vw, 2.25rem);
+    border-radius: 28px;
+    background: var(--feed-accent);
+    color: var(--vc-ink);
+    --vc-focus: var(--vc-ink);
+    animation: vc-rise 0.25s ease-out;
+}
+
+.hero-text {
+    flex: 1 1 15rem;
+    min-width: 0;
+}
+
+.hero-feed {
+    font-weight: 600;
+}
+
+.hero h2 {
+    margin: 0.5rem 0 0.75rem;
+    color: inherit;
+    font-size: clamp(1.6rem, 2.6vw, 2.3rem);
+    line-height: 1.13;
+    overflow-wrap: anywhere;
+}
+
+.hero-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.1rem 1.1rem;
+}
+
+.hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: 1.3rem;
+}
+
+    .hero-actions button {
+        min-height: 3rem;
+        padding-inline: 1.15rem;
+        color: var(--vc-ink);
+    }
+
+    .hero-actions .hero-play, .hero-actions .hero-play:hover:not(:disabled) {
+        padding-inline: 1.4rem;
+        background: var(--vc-ink);
+        color: #ffffff;
+        font-size: 1.05rem;
+    }
+
+        .hero-actions .hero-play:hover:not(:disabled) {
+            background: #2a2e3d;
+        }
+
+    .hero-actions .hero-secondary {
+        border: 2px solid var(--vc-ink);
+        background: none;
+    }
+
+        .hero-actions .hero-secondary:hover:not(:disabled) {
+            background: rgba(11, 13, 20, 0.12);
+        }
+
+.hero-status {
+    margin-top: 0.9rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.meter.hero-meter {
+    height: 8px;
+    margin-top: 0.5rem;
+    background: rgba(11, 13, 20, 0.2);
+}
+
+    .meter.hero-meter > span {
+        background: var(--vc-ink);
+    }
+
+/* Sits on its own color, so a cover the same shade as the header still has an edge. */
+.hero ::deep .feed-cover {
+    width: clamp(6.5rem, 27cqi, 12.7rem);
+    height: auto;
+    aspect-ratio: 1;
+    border-radius: 22px;
+    background: rgba(11, 13, 20, 0.12);
+    box-shadow: 0 12px 28px rgba(11, 13, 20, 0.25);
+}
+
+.detail-section {
+    margin: 1.75rem 0.75rem 0;
+}
+
+    .detail-section h3 {
+        margin: 0 0 0.6rem;
+        font-size: 1.25rem;
     }
 
 .show-notes {
-    margin-top: 1.25rem;
-    line-height: 1.6;
-    color: var(--vc-text);
+    max-width: 68ch;
+    font-size: 1.05rem;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
 }
 
-    .show-notes a {
-        color: var(--vc-accent);
+    .show-notes ::deep > :first-child {
+        margin-top: 0;
     }
+
+    .show-notes ::deep img {
+        max-width: 100%;
+        height: auto;
+        border-radius: var(--vc-radius-sm);
+    }
+
+    .show-notes ::deep a {
+        text-decoration: underline;
+        text-underline-offset: 0.15em;
+    }
+
+.no-notes {
+    color: var(--vc-text-muted);
+}
+
+.more-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    gap: 0.75rem;
+}
+
+.more-card {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 6.5rem;
+    padding: 1rem;
+    border-radius: 18px;
+    text-align: left;
+}
+
+.more-title {
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+.more-meta {
+    font-size: 0.87rem;
+    font-weight: 400;
+    color: var(--vc-text-muted);
+}
+
+/* Narrow windows: one column, the open episode above the list it was picked from. */
+@media (max-width: 760px) {
+    .library {
+        flex-direction: column-reverse;
+        justify-content: flex-end;
+        height: auto;
+    }
+
+    .episode-list {
+        flex: none;
+        border-right: none;
+    }
+
+    .episode-list, .episode-detail {
+        overflow: visible;
+    }
+
+        .episode-detail > .empty-state {
+            display: none;
+        }
+}
