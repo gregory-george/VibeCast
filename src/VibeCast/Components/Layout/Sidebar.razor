@@ -17,20 +17,18 @@
 @* Shared by every page (MainLayout) and kept alive across navigation. The feed list drives
    the library through LibrarySelection. *@
 <nav class="sidebar @WidthClass" aria-label="Main">
-    <div class="brand-row">
-        <a class="brand" href="/" title="VibeCast">
-            <img src="@Assets["images/vibecast-128.png"]" alt="" width="38" height="38" />
-            <span class="label">VibeCast</span>
-        </a>
-        @* Both are rendered and the stylesheet shows the one that applies: until a width is
-           picked it depends on the window, which the server doesn't know. *@
-        <button class="width-toggle collapse" title="Collapse menu" aria-label="Collapse menu" @ref="collapseButton" @onclick="() => SetExpanded(false)">
-            <Icon Name="IconName.ChevronLeft" Size="18" />
-        </button>
-        <button class="width-toggle expand" title="Expand menu" aria-label="Expand menu" @ref="expandButton" @onclick="() => SetExpanded(true)">
-            <Icon Name="IconName.ChevronRight" Size="18" />
-        </button>
-    </div>
+    <a class="brand" href="/" title="VibeCast">
+        <img src="@Assets["images/vibecast-128.png"]" alt="" width="38" height="38" />
+        <span class="label">VibeCast</span>
+    </a>
+    @* Both are rendered and the stylesheet shows the one that applies: until a width is
+       picked it depends on the window, which the server doesn't know. *@
+    <button class="width-toggle collapse" title="Collapse menu" aria-label="Collapse menu" @ref="collapseButton" @onclick="() => SetExpanded(false)">
+        <Icon Name="IconName.ChevronLeft" Size="16" />
+    </button>
+    <button class="width-toggle expand" title="Expand menu" aria-label="Expand menu" @ref="expandButton" @onclick="() => SetExpanded(true)">
+        <Icon Name="IconName.ChevronRight" Size="16" />
+    </button>
 
     <ul class="nav-links">
         @NavItem("/", "Library", IconName.Library)

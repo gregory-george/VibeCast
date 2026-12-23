@@ -7,7 +7,8 @@
     flex: 0 0 clamp(21rem, 36%, 31rem);
     box-sizing: border-box;
     margin: 0;
-    padding: 1.25rem;
+    /* Wider on the left to clear the sidebar's chevron button, which overhangs this pane. */
+    padding: 1.25rem 1.25rem 1.25rem 1.75rem;
     border-right: 1px solid var(--vc-border);
     overflow-y: auto;
 }
