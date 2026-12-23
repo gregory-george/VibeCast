@@ -667,24 +667,18 @@ else if (PlaybackService.PendingPlayError is { } pendingError)
 
     private async Task StopPlaybackAsync()
     {
-        try
+        if (loadedIsRss && audioModule is not null)
         {
-            if (loadedIsRss && audioModule is not null)
-            {
-                await audioModule.InvokeVoidAsync("pause", audioElement);
-            }
-            else if (!loadedIsRss && youtubeModule is not null)
-            {
-                await youtubeModule.InvokeVoidAsync("pause");
-            }
-
-            if (isExpanded && uiModule is not null)
-            {
-                await uiModule.InvokeVoidAsync("removeEscapeListener");
-            }
+            await TryInvokeVoidAsync(audioModule, "pause", audioElement);
         }
-        catch (JSDisconnectedException)
+        else if (!loadedIsRss && youtubeModule is not null)
         {
+            await TryInvokeVoidAsync(youtubeModule, "pause");
+        }
+
+        if (isExpanded && uiModule is not null)
+        {
+            await TryInvokeVoidAsync(uiModule, "removeEscapeListener");
         }
 
         // loadedEpisodeId is left set: OnPlaybackChanged saves its position, then clears it.
